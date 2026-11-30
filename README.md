@@ -58,6 +58,15 @@ bun run --filter @repo/backend db:migrate
 
 `db:migrate` opens Prisma's development migration flow. Commit the created migration under `backend/prisma/migrations`.
 
+The database code is split by responsibility:
+
+- `backend/prisma/schema.prisma` defines the database models and their table mappings.
+- `backend/src/db/client.ts` creates the shared Prisma client.
+- `backend/src/db/evaluations.ts`, `golden-cases.ts`, and `regressions.ts` contain named database functions for each feature.
+- `backend/src/db/database.ts` re-exports those functions as the small database API used by the rest of the backend.
+
+Routes call functions such as `listEvaluations()` directly; there is no database class to construct or pass around.
+
 ## API examples
 
 Create a golden case:
