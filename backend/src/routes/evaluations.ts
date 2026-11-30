@@ -100,7 +100,7 @@ export function registerEvaluationRoutes(app: Express, database: EvaluationDatab
     }
   });
 
-  app.get("/api/v1/evaluations", (request: Request, response: Response): void => {
+  app.get("/api/v1/evaluations", async (request: Request, response: Response): Promise<void> => {
     const query = listQuerySchema.safeParse(request.query);
     if (!query.success) {
       response.status(400).json({ error: "Invalid pagination", details: z.treeifyError(query.error) });
