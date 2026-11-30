@@ -1,159 +1,85 @@
-# Turborepo starter
+# Kea
 
-This Turborepo starter is maintained by the Turborepo core team.
+Kea is an LLM evaluation workspace with a TypeScript/Express API, a Next.js dashboard, and a SQLite database accessed through Prisma ORM.
 
-## Using this example
+## Requirements
 
-Run the following command:
+- Bun
+- Node.js 24 or newer
+- A DeepSeek API key
 
-```sh
-npx create-turbo@latest
-```
+## Run locally
 
-## What's inside?
-
-This Turborepo includes the following packages/apps:
-
-### Apps and Packages
-
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `@next/eslint-plugin-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
-
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+From the repository root:
 
 ```sh
-cd my-turborepo
-turbo build
+bun install
+cp backend/.env.example backend/.env
 ```
 
-Without global `turbo`, use your package manager:
+Add your key to `backend/.env`:
+
+```env
+DEEPSEEK_API_KEY=your_deepseek_api_key
+DATABASE_URL=file:../data/kea.sqlite
+```
+
+The database URL points to `backend/data/kea.sqlite`, the same SQLite file used by the previous direct-SQLite backend.
+
+If you already have a database created by the earlier Kea version, baseline it once before starting:
 
 ```sh
-cd my-turborepo
-npx turbo build
-bun exec turbo build
-bun exec turbo build
+bun run --filter @repo/backend db:baseline
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+Only run this command for an existing Kea database. For a fresh database, skip it; the backend applies the initial Prisma migration automatically.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+Start the API and dashboard in separate terminals:
 
 ```sh
-turbo build --filter=docs
+bun run --filter @repo/backend dev
+bun run --filter web dev
 ```
 
-Without global `turbo`:
+- Dashboard: http://localhost:3000
+- API health: http://localhost:8000/health
+
+The backend applies committed migrations before starting. Prisma Client is generated as part of the backend development and build commands.
+
+## Prisma commands
+
+Run these from the repository root:
 
 ```sh
-npx turbo build --filter=docs
-bun exec turbo build --filter=docs
-bun exec turbo build --filter=docs
+bun run --filter @repo/backend db:generate
+bun run --filter @repo/backend db:studio
+bun run --filter @repo/backend db:migrate
 ```
 
-### Develop
+`db:migrate` opens Prisma's development migration flow. Commit the created migration under `backend/prisma/migrations`.
 
-To develop all apps and packages, run the following command:
+## API examples
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+Create a golden case:
 
 ```sh
-cd my-turborepo
-turbo dev
+curl -X POST http://localhost:8000/api/v1/golden-cases \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"addition","prompt":"What is 2 + 2?","referenceAnswer":"4","tags":["math"]}'
 ```
 
-Without global `turbo`, use your package manager:
+Create an evaluation:
 
 ```sh
-cd my-turborepo
-npx turbo dev
-bun exec turbo dev
-bun exec turbo dev
+curl -X POST http://localhost:8000/api/v1/evaluations \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"What is 2 + 2?","candidateResponse":"4","referenceAnswer":"4"}'
 ```
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+Compare versions on the golden dataset:
 
 ```sh
-turbo dev --filter=web
+curl -X POST http://localhost:8000/api/v1/regressions \
+  -H 'Content-Type: application/json' \
+  -d '{"baselineVersion":"prompt-v1","candidateVersion":"prompt-v2","scoreDropThreshold":0.25}'
 ```
-
-Without global `turbo`:
-
-```sh
-npx turbo dev --filter=web
-bun exec turbo dev --filter=web
-bun exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-bun exec turbo login
-bun exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-bun exec turbo link
-bun exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)

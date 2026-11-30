@@ -7,7 +7,7 @@ import { registerEvaluationRoutes } from "./routes/evaluations.js";
 import { registerGoldenCaseRoutes } from "./routes/golden-cases.js";
 import { registerRegressionRoutes } from "./routes/regressions.js";
 
-export function createApp(database = new EvaluationDatabase(config.databasePath)) {
+export function createApp(database = new EvaluationDatabase(config.databaseUrl)) {
   const app = express();
   app.use(cors({ origin: config.webOrigin }));
   app.use(express.json({ limit: "1mb" }));

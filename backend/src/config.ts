@@ -9,7 +9,7 @@ const optionalNumber = z.preprocess(
 const configSchema = z.object({
   HOST: z.string().default("0.0.0.0"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(8000),
-  DATABASE_PATH: z.string().default("./data/kea.sqlite"),
+  DATABASE_URL: z.string().default("file:../data/kea.sqlite"),
   DEEPSEEK_API_KEY: z.string().optional(),
   DEEPSEEK_MODEL: z.string().default("deepseek-flash"),
   DEEPSEEK_BASE_URL: z.string().url().default("https://api.deepseek.com"),
@@ -27,7 +27,7 @@ if (!parsed.success) {
 export const config = {
   host: parsed.data.HOST,
   port: parsed.data.PORT,
-  databasePath: parsed.data.DATABASE_PATH,
+  databaseUrl: parsed.data.DATABASE_URL,
   deepSeekApiKey: parsed.data.DEEPSEEK_API_KEY,
   deepSeekModel: parsed.data.DEEPSEEK_MODEL,
   deepSeekBaseUrl: parsed.data.DEEPSEEK_BASE_URL,
