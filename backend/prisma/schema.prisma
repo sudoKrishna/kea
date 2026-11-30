@@ -36,6 +36,7 @@ model EvaluationRun {
   inputTokens      Int?     @map("input_tokens")
   outputTokens     Int?     @map("output_tokens")
   costUsd          Float?   @map("cost_usd")
+  failureReason    String?  @map("failure_reason")
 
   @@index([createdAt(sort: Desc)], map: "evaluation_runs_created_at_idx")
   @@index([goldenCaseId, modelVersion, createdAt(sort: Desc)], map: "evaluation_runs_golden_version_idx")
