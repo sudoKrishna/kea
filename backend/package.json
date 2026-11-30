@@ -4,15 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "prisma migrate deploy && tsx watch src/server.ts",
+    "dev": "prisma generate && DATABASE_URL=${DATABASE_URL:-file:../data/kea.sqlite} prisma migrate deploy && tsx watch src/server.ts",
     "build": "prisma generate && tsc -p tsconfig.json",
-    "start": "prisma migrate deploy && node dist/server.js",
+    "start": "DATABASE_URL=${DATABASE_URL:-file:../data/kea.sqlite} prisma migrate deploy && node dist/server.js",
     "lint": "eslint --max-warnings 0",
     "check-types": "tsc --noEmit",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
-    "db:studio": "prisma studio"
+    "db:migrate": "DATABASE_URL=${DATABASE_URL:-file:../data/kea.sqlite} prisma migrate dev",
+    "db:deploy": "DATABASE_URL=${DATABASE_URL:-file:../data/kea.sqlite} prisma migrate deploy",
+    "db:studio": "DATABASE_URL=${DATABASE_URL:-file:../data/kea.sqlite} prisma studio"
   },
   "dependencies": {
     "cors": "^2.8.5",
