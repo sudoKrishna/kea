@@ -10,18 +10,19 @@ const server = app.listen(config.port, config.host, () => {
 
 server.on("error", (error: Error) => {
   console.error("Kea backend failed to start", error.message);
-  database.close();
+  void database.close();
   process.exitCode = 1;
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     server.close((error) => {
-      database.close();
+      void database.close().then(() => {
       if (error) {
         console.error("Failed to close the HTTP server cleanly", error.message);
         process.exitCode = 1;
       }
+      });
     });
   });
 }
