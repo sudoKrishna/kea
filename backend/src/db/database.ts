@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
 import { PrismaClient } from "@prisma/client";
 import type { EvaluationInput, EvaluationRun, JudgeResult } from "../domain/evaluation.js";
 import type { CreateGoldenCase, GoldenCase } from "../domain/golden-case.js";
@@ -13,19 +12,18 @@ import type {
 export class EvaluationDatabase {
   private readonly database: PrismaClient;
 
-  constructor(databasePath?: string) {
+  constructor(databaseUrl = "file:../data/kea.sqlite") {
     // DATABASE_URL is also used by Prisma migrations. The optional path keeps the
     // previous constructor signature while the Prisma datasource owns the connection.
     if (!process.env.DATABASE_URL) {
-      const absolutePath = resolve(process.cwd(), databasePath ?? "./data/kea.sqlite");
-      process.env.DATABASE_URL = "file:" + absolutePath;
+      process.env.DATABASE_URL = databaseUrl;
     }
     this.database = new PrismaClient();
   }
 
   async createGoldenCase(id: string, input: CreateGoldenCase): Promise<GoldenCase> {
     const row = await this.database.goldenCase.create({
-      data: { id, ...input, tagsJson: JSON.stringify(input.tags), createdAt: new Date() },
+      data: { id, name: input.name, prompt: input.prompt, referenceAnswer: input.referenceAnswer, tagsJson: JSON.stringify(input.tags), createdAt: new Date() },
     });
     return toGoldenCase(row);
   }
@@ -243,8 +241,6 @@ function toEvaluationRun(row: {
     input: {
       prompt: row.prompt, candidateResponse: row.candidateResponse,
       ...(row.referenceAnswer === null ? {} : { referenceAnswer: row.referenceAnswer }),
-      ...(row.goldenCaseId === null ? {} : { goldenCaseId: row.goldenCaseId }),
-      ...(row.modelVersion === null ? {} : { modelVersion: row.modelVersion }),
     },
     result: row.resultJson === null ? null : JSON.parse(row.resultJson) as JudgeResult,
     overallScore: row.overallScore, confidence: row.confidence, latencyMs: row.latencyMs,
