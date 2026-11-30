@@ -36,7 +36,7 @@ export function registerEvaluationRoutes(app: Express, database: EvaluationDatab
     }
 
     const body = requestInput.data;
-    const goldenCase = body.goldenCaseId ? database.getGoldenCase(body.goldenCaseId) : undefined;
+    const goldenCase = body.goldenCaseId ? await database.getGoldenCase(body.goldenCaseId) : undefined;
     if (body.goldenCaseId && !goldenCase) {
       response.status(404).json({ error: "Golden case not found" });
       return;
@@ -65,7 +65,7 @@ export function registerEvaluationRoutes(app: Express, database: EvaluationDatab
 
     const id = randomUUID();
     const startedAt = performance.now();
-    database.createRun(id, judge.model, input, {
+    await database.createRun(id, judge.model, input, {
       goldenCaseId: body.goldenCaseId,
       modelVersion: body.modelVersion,
     });
@@ -81,17 +81,17 @@ export function registerEvaluationRoutes(app: Express, database: EvaluationDatab
           ? (judged.inputTokens * inputPrice + judged.outputTokens * outputPrice) / 1_000_000
           : null;
 
-      database.completeRun(id, judged.result, {
+      await database.completeRun(id, judged.result, {
         latencyMs,
         inputTokens: judged.inputTokens,
         outputTokens: judged.outputTokens,
         costUsd,
       });
-      response.status(201).json(database.getRun(id));
+      response.status(201).json(await database.getRun(id));
     } catch (error) {
       const latencyMs = Math.round(performance.now() - startedAt);
       const reason = error instanceof Error ? error.message : "Unknown judge error";
-      database.failRun(id, reason, latencyMs);
+      await database.failRun(id, reason, latencyMs);
       console.error("Evaluation run failed", { evaluationId: id, reason });
       response.status(error instanceof JudgeNotConfiguredError ? 503 : 502).json({
         error: "Evaluation could not be completed",
@@ -106,11 +106,11 @@ export function registerEvaluationRoutes(app: Express, database: EvaluationDatab
       response.status(400).json({ error: "Invalid pagination", details: z.treeifyError(query.error) });
       return;
     }
-    response.json({ items: database.listRuns(query.data.limit, query.data.offset) });
+    response.json({ items: await database.listRuns(query.data.limit, query.data.offset) });
   });
 
-  app.get("/api/v1/evaluations/:id", (request: Request<{ id: string }>, response: Response): void => {
-    const evaluation = database.getRun(request.params.id);
+  app.get("/api/v1/evaluations/:id", async (request: Request<{ id: string }>, response: Response): Promise<void> => {
+    const evaluation = await database.getRun(request.params.id);
     if (!evaluation) {
       response.status(404).json({ error: "Evaluation not found" });
       return;
