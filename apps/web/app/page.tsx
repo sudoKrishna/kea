@@ -1,102 +1,40 @@
-import Image, { type ImageProps } from "next/image";
-import { Button } from "@repo/ui/button";
+"use client";
+
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./page.module.css";
 
-type Props = Omit<ImageProps, "src"> & {
-  srcLight: string;
-  srcDark: string;
-};
-
-const ThemeImage = (props: Props) => {
-  const { srcLight, srcDark, ...rest } = props;
-
-  return (
-    <>
-      <Image {...rest} src={srcLight} className="imgLight" />
-      <Image {...rest} src={srcDark} className="imgDark" />
-    </>
-  );
-};
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+type Run = { id:string; createdAt:string; status:string; provider:string; model:string; modelVersion:string|null; goldenCaseId:string|null; overallScore:number|null; confidence:number|null; latencyMs:number|null; costUsd:number|null; result:{ dimensions:Record<string,{score:number;confidence:number;rationale:string}>; summary:string; failureModes:string[] }|null; input:{prompt:string;candidateResponse:string;referenceAnswer?:string} };
+type GoldenCase = { id:string;name:string;prompt:string;referenceAnswer:string;tags:string[] };
+type Regression = { id:string;createdAt:string;baselineVersion:string;candidateVersion:string;status:string;comparedCases:number;uncoveredCases:number;regressionCount:number;baselineAverage:number|null;candidateAverage:number|null;averageDelta:number|null;comparisons:Array<{caseName:string;baselineScore:number;candidateScore:number;scoreDelta:number;regressed:boolean}> };
+type Modal = "evaluation"|"golden"|null;
+const score = (n:number|null|undefined) => n == null ? "—" : n.toFixed(1);
+const date = (s:string) => new Date(s).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 
 export default function Home() {
-  return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <ThemeImage
-          className={styles.logo}
-          srcLight="turborepo-dark.svg"
-          srcDark="turborepo-light.svg"
-          alt="Turborepo logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol>
-          <li>
-            Get started by editing <code>apps/web/app/page.tsx</code>
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
-
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new/clone?demo-description=Learn+to+implement+a+monorepo+with+a+two+Next.js+sites+that+has+installed+three+local+packages.&demo-image=%2F%2Fimages.ctfassets.net%2Fe5382hct74si%2F4K8ZISWAzJ8X1504ca0zmC%2F0b21a1c6246add355e55816278ef54bc%2FBasic.png&demo-title=Monorepo+with+Turborepo&demo-url=https%3A%2F%2Fexamples-basic-web.vercel.sh%2F&from=templates&project-name=Monorepo+with+Turborepo&repository-name=monorepo-turborepo&repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fturborepo%2Ftree%2Fmain%2Fexamples%2Fbasic&root-directory=apps%2Fdocs&skippable-integrations=1&teamSlug=vercel&utm_source=create-turbo"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            href="https://turborepo.dev/docs?utm_source"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.secondary}
-          >
-            Read our docs
-          </a>
-        </div>
-        <Button appName="web" className={styles.secondary}>
-          Open alert
-        </Button>
-      </main>
-      <footer className={styles.footer}>
-        <a
-          href="https://vercel.com/templates?search=turborepo&utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          href="https://turborepo.dev?utm_source=create-turbo"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to turborepo.dev →
-        </a>
-      </footer>
-    </div>
-  );
+  const [runs,setRuns]=useState<Run[]>([]), [cases,setCases]=useState<GoldenCase[]>([]), [regressions,setRegressions]=useState<Regression[]>([]);
+  const [busy,setBusy]=useState(true), [error,setError]=useState(""), [modal,setModal]=useState<Modal>(null), [saving,setSaving]=useState(false), [notice,setNotice]=useState("");
+  const load=useCallback(async()=>{setBusy(true);setError("");try{const [a,b,c]=await Promise.all([fetch(`${API}/api/v1/evaluations?limit=100`),fetch(`${API}/api/v1/golden-cases?limit=100`),fetch(`${API}/api/v1/regressions?limit=100`)]);if(!a.ok||!b.ok||!c.ok)throw new Error("API request failed. Check that the backend is running on port 8000.");const [ar,br,cr]=await Promise.all([a.json(),b.json(),c.json()]);setRuns(ar.items);setCases(br.items);setRegressions(cr.items);}catch(e){setError(e instanceof Error?e.message:"Could not connect to the API.");}finally{setBusy(false);}},[]);
+  useEffect(()=>{void load();},[load]);
+  const successful=runs.filter(r=>r.status==="succeeded"&&r.overallScore!==null), average=successful.length?successful.reduce((s,r)=>s+(r.overallScore||0),0)/successful.length:null;
+  const latency=successful.filter(r=>r.latencyMs!==null), avgLatency=latency.length?latency.reduce((s,r)=>s+(r.latencyMs||0),0)/latency.length:null;
+  const latestRegression=regressions[0];
+  const failures=useMemo(()=>{const counts=new Map<string,number>();successful.forEach(r=>r.result?.failureModes.forEach(f=>counts.set(f,(counts.get(f)||0)+1)));return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,5);},[runs]);
+  const trend=successful.slice(0,12).reverse();
+  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();setSaving(true);setNotice("");const fd=new FormData(e.currentTarget);const selected=String(fd.get("goldenCaseId")||"");const version=String(fd.get("modelVersion")||"").trim();if(modal==="evaluation"&&selected&&!version){setSaving(false);setError("Enter a model or prompt version when evaluating a golden case.");return;}const prompt=String(fd.get("prompt")||"").trim(), referenceAnswer=String(fd.get("referenceAnswer")||"").trim();const body=modal==="golden"?{name:fd.get("name"),prompt:fd.get("prompt"),referenceAnswer:fd.get("referenceAnswer"),tags:String(fd.get("tags")||"").split(",").map(x=>x.trim()).filter(Boolean)}:{...(selected?{goldenCaseId:selected,modelVersion:version}:{...(prompt?{prompt}:{}),...(referenceAnswer?{referenceAnswer}:{})}),candidateResponse:fd.get("candidateResponse")};try{const res=await fetch(`${API}/api/v1/${modal==="golden"?"golden-cases":"evaluations"}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await res.json();if(!res.ok)throw new Error(data.error||"Request failed");setModal(null);setNotice(modal==="golden"?"Golden case saved.":"Evaluation completed.");await load();}catch(e){setError(e instanceof Error?e.message:"Request failed.");}finally{setSaving(false);}}
+  return <main className={styles.shell}>
+    <aside className={styles.sidebar}><a className={styles.brand} href="#"><span className={styles.brandIcon}>K</span><span>Kea<span className={styles.brandSub}>EVALUATION STUDIO</span></span></a><div className={styles.sideLabel}>WORKSPACE</div><a className={`${styles.navItem} ${styles.active}`} href="#overview"><span>◫</span> Overview</a><a className={styles.navItem} href="#runs"><span>◷</span> Evaluations</a><a className={styles.navItem} href="#goldens"><span>◇</span> Golden dataset <span className={styles.navCount}>{cases.length}</span></a><a className={styles.navItem} href="#regressions"><span>↗</span> Regression runs</a><div className={styles.sidebarBottom}><div className={styles.statusDot}/> API {error?"unavailable":"connected"}<small>{API}</small></div></aside>
+    <section className={styles.content} id="overview"><header className={styles.header}><div><div className={styles.eyebrow}>EVALUATION WORKSPACE / OVERVIEW</div><h1>Evaluation overview</h1><p>Track answer quality and catch regressions before they ship.</p></div><div className={styles.headerActions}><button className={styles.secondaryButton} onClick={()=>void load()} disabled={busy}>↻ <span>Refresh</span></button><button className={styles.primaryButton} onClick={()=>setModal("evaluation")}>＋ New evaluation</button></div></header>
+    {error&&<div className={styles.error}>{error}<button onClick={()=>void load()}>Retry</button></div>}{notice&&<div className={styles.notice}>{notice}<button onClick={()=>setNotice("")}>×</button></div>}
+    <div className={styles.metrics}><Metric label="EVALUATIONS" value={String(runs.length)} detail={`${successful.length} completed successfully`} icon="◷"/><Metric label="AVERAGE QUALITY" value={score(average)} detail="Out of 5.0 across successful runs" icon="✳" accent/><Metric label="AVG. LATENCY" value={avgLatency===null?"—":`${(avgLatency/1000).toFixed(2)}s`} detail="Judge response time" icon="⌁"/><Metric label="LATEST REGRESSION" value={latestRegression?.status||"—"} detail={latestRegression?`${latestRegression.regressionCount} drops · ${latestRegression.candidateVersion}`:"No regression runs yet"} icon="↗" danger={latestRegression?.status==="regressed"}/></div>
+    <div className={styles.grid}><section className={styles.panel}><div className={styles.panelHead}><div><h2>Quality trend</h2><p>Recent successful evaluations</p></div><span className={styles.legend}><i/> Overall score</span></div>{trend.length?<div className={styles.chart}>{trend.map((r,i)=><div className={styles.barCol} key={r.id} title={`${score(r.overallScore)} · ${date(r.createdAt)}`}><span className={styles.barValue}>{score(r.overallScore)}</span><div className={styles.barTrack}><div className={styles.bar} style={{height:`${Math.max(5,((r.overallScore||0)/5)*100)}%`}}/></div><small>{i===0?"Oldest":i===trend.length-1?"Latest":date(r.createdAt).split(",")[0]}</small></div>)}</div>:<Empty loading={busy} text="Run an evaluation to see the quality trend."/>}</section>
+    <section className={styles.panel}><div className={styles.panelHead}><div><h2>Failure modes</h2><p>Most common judge findings</p></div><span className={styles.softTag}>TOP 5</span></div>{failures.length?<div className={styles.failureList}>{failures.map(([name,count])=><div className={styles.failure} key={name}><span>{name}</span><b>{count}</b></div>)}</div>:<Empty loading={busy} text="Failure modes will appear after evaluations."/>}</section></div>
+    <section className={styles.panel} id="runs"><div className={styles.panelHead}><div><h2>Recent evaluations</h2><p>Latest judge results and model versions</p></div><span className={styles.softTag}>{runs.length} RUNS</span></div>{runs.length?<div className={styles.tableWrap}><table><thead><tr><th>STATUS</th><th>VERSION / MODEL</th><th>QUALITY</th><th>CONFIDENCE</th><th>LATENCY</th><th>CREATED</th></tr></thead><tbody>{runs.slice(0,8).map(r=><tr key={r.id}><td><span className={`${styles.pill} ${r.status==="succeeded"?styles.success:r.status==="failed"?styles.failed:styles.running}`}>{r.status}</span></td><td><b>{r.modelVersion||"Ad hoc"}</b><small>{r.provider} · {r.model}</small></td><td><strong>{score(r.overallScore)}</strong><small>/ 5.0</small></td><td>{r.confidence===null?"—":`${Math.round(r.confidence*100)}%`}</td><td>{r.latencyMs===null?"—":`${(r.latencyMs/1000).toFixed(2)}s`}</td><td>{date(r.createdAt)}</td></tr>)}</tbody></table></div>:<Empty loading={busy} text="No evaluations yet. Start with a new evaluation."/>}</section>
+    <div className={styles.grid}><section className={styles.panel} id="regressions"><div className={styles.panelHead}><div><h2>Regression checks</h2><p>Version comparisons against your golden set</p></div><button className={styles.textButton} onClick={()=>setModal("golden")}>＋ Add golden case</button></div>{regressions.length?<div className={styles.regressionList}>{regressions.slice(0,4).map(r=><article className={styles.regression} key={r.id}><div className={styles.regressionTop}><span className={`${styles.pill} ${r.status==="passed"?styles.success:r.status==="regressed"?styles.failed:styles.running}`}>{r.status}</span><time>{date(r.createdAt)}</time></div><b>{r.baselineVersion} <span>→</span> {r.candidateVersion}</b><div className={styles.regressionStats}><span>{r.comparedCases} cases</span><span>Average {score(r.baselineAverage)} → {score(r.candidateAverage)}</span><strong className={r.averageDelta!==null&&r.averageDelta<0?styles.negative:styles.positive}>{r.averageDelta===null?"—":`${r.averageDelta>0?"+":""}${r.averageDelta.toFixed(1)}`}</strong></div></article>)}</div>:<Empty loading={busy} text="Compare two model versions to catch score drops."/>}</section>
+    <section className={styles.panel} id="goldens"><div className={styles.panelHead}><div><h2>Golden dataset</h2><p>Trusted prompts used for regression checks</p></div><button className={styles.textButton} onClick={()=>setModal("golden")}>＋ Add case</button></div>{cases.length?<div className={styles.caseList}>{cases.slice(0,4).map(c=><article className={styles.case} key={c.id}><div className={styles.caseHead}><b>{c.name}</b><div>{c.tags.slice(0,2).map(t=><span className={styles.tag} key={t}>{t}</span>)}</div></div><p>{c.prompt}</p><small>Expected: {c.referenceAnswer}</small></article>)}</div>:<Empty loading={busy} text="Add a golden case to start tracking prompt versions."/>}</section></div>
+    <footer className={styles.footer}><span><i className={styles.statusDot}/> Connected to Kea API</span><span>Inter-judge agreement <b>Unavailable</b> · Current setup uses one judge</span></footer></section>
+    {modal&&<div className={styles.overlay} onMouseDown={e=>{if(e.target===e.currentTarget)setModal(null);}}><form className={styles.modal} onSubmit={submit}><div className={styles.modalHead}><div><span className={styles.eyebrow}>{modal==="golden"?"GOLDEN DATASET":"JUDGE RUN"}</span><h2>{modal==="golden"?"Add a golden case":"Run an evaluation"}</h2></div><button type="button" className={styles.close} onClick={()=>setModal(null)}>×</button></div>{modal==="golden"?<><label>Case name<input name="name" required placeholder="e.g. Addition"/></label><label>Prompt<textarea name="prompt" required placeholder="What should the model answer?"/></label><label>Reference answer<textarea name="referenceAnswer" required placeholder="The trusted expected answer"/></label><label>Tags<input name="tags" placeholder="math, reasoning"/></label></>:<><label>Golden case<select name="goldenCaseId" defaultValue=""><option value="">Ad hoc evaluation</option>{cases.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></label><label>Model / prompt version<input name="modelVersion" placeholder="prompt-v1"/></label><label>Prompt<textarea name="prompt" placeholder="Required for ad hoc runs"/></label><label>Reference answer<textarea name="referenceAnswer" placeholder="Optional for ad hoc runs"/></label><label>Candidate response<textarea name="candidateResponse" required placeholder="Paste the response to evaluate"/></label></>}<div className={styles.modalActions}><button type="button" className={styles.secondaryButton} onClick={()=>setModal(null)}>Cancel</button><button className={styles.primaryButton} disabled={saving}>{saving?"Saving…":modal==="golden"?"Save golden case":"Run evaluation"}</button></div></form></div>}
+  </main>;
 }
+function Metric({label,value,detail,icon,accent,danger}:{label:string;value:string;detail:string;icon:string;accent?:boolean;danger?:boolean}){return <article className={styles.metric}><div className={styles.metricTop}><span>{label}</span><i className={accent?styles.metricAccent:danger?styles.metricDanger:""}>{icon}</i></div><strong className={danger?styles.negative:""}>{value}</strong><small>{detail}</small></article>}
+function Empty({loading,text}:{loading:boolean;text:string}){return <div className={styles.empty}>{loading?"Loading workspace…":text}</div>}

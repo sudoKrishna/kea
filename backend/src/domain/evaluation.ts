@@ -4,6 +4,8 @@ export const evaluationInputSchema = z.object({
   prompt: z.string().trim().min(1).max(12_000),
   candidateResponse: z.string().trim().min(1).max(50_000),
   referenceAnswer: z.string().trim().max(50_000).optional(),
+  goldenCaseId: z.string().uuid().optional(),
+  modelVersion: z.string().trim().min(1).max(120).optional(),
 });
 
 const dimensionSchema = z.object({
@@ -32,6 +34,8 @@ export type EvaluationRun = {
   status: "running" | "succeeded" | "failed";
   provider: "deepseek" | "openai";
   model: string;
+  goldenCaseId: string | null;
+  modelVersion: string | null;
   input: EvaluationInput;
   result: JudgeResult | null;
   overallScore: number | null;

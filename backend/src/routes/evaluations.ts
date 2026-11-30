@@ -4,6 +4,7 @@ import { z } from "zod";
 import { config } from "../config.js";
 import { EvaluationDatabase } from "../db/database.js";
 import { evaluationInputSchema } from "../domain/evaluation.js";
+import type { EvaluationInput } from "../domain/evaluation.js";
 import { JudgeNotConfiguredError, type Judge } from "../judges/judge.js";
 
 const listQuerySchema = z.object({
@@ -11,20 +12,66 @@ const listQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
+const evaluationRequestSchema = z.object({
+  prompt: z.string().trim().min(1).max(12_000).optional(),
+  candidateResponse: z.string().trim().min(1).max(50_000),
+  referenceAnswer: z.string().trim().max(50_000).optional(),
+  goldenCaseId: z.string().uuid().optional(),
+  modelVersion: z.string().trim().min(1).max(120).optional(),
+}).superRefine((value, context) => {
+  if (!value.goldenCaseId && !value.prompt) {
+    context.addIssue({ code: "custom", path: ["prompt"], message: "prompt is required unless goldenCaseId is provided" });
+  }
+  if (value.goldenCaseId && !value.modelVersion) {
+    context.addIssue({ code: "custom", path: ["modelVersion"], message: "modelVersion is required for golden case evaluations" });
+  }
+});
+
 export function registerEvaluationRoutes(app: Express, database: EvaluationDatabase, judge: Judge): void {
   app.post("/api/v1/evaluations", async (request: Request, response: Response): Promise<void> => {
-    const input = evaluationInputSchema.safeParse(request.body);
-    if (!input.success) {
-      response.status(400).json({ error: "Invalid evaluation input", details: z.treeifyError(input.error) });
+    const requestInput = evaluationRequestSchema.safeParse(request.body);
+    if (!requestInput.success) {
+      response.status(400).json({ error: "Invalid evaluation input", details: z.treeifyError(requestInput.error) });
       return;
     }
 
+    const body = requestInput.data;
+    const goldenCase = body.goldenCaseId ? database.getGoldenCase(body.goldenCaseId) : undefined;
+    if (body.goldenCaseId && !goldenCase) {
+      response.status(404).json({ error: "Golden case not found" });
+      return;
+    }
+    if (goldenCase && body.prompt && body.prompt !== goldenCase.prompt) {
+      response.status(400).json({ error: "prompt must match the selected golden case" });
+      return;
+    }
+    if (goldenCase && body.referenceAnswer && body.referenceAnswer !== goldenCase.referenceAnswer) {
+      response.status(400).json({ error: "referenceAnswer must match the selected golden case" });
+      return;
+    }
+
+    const prompt = goldenCase?.prompt ?? body.prompt;
+    if (!prompt) {
+      response.status(400).json({ error: "prompt is required" });
+      return;
+    }
+    const input: EvaluationInput = evaluationInputSchema.parse({
+      prompt,
+      candidateResponse: body.candidateResponse,
+      referenceAnswer: goldenCase?.referenceAnswer ?? body.referenceAnswer,
+      goldenCaseId: body.goldenCaseId,
+      modelVersion: body.modelVersion,
+    });
+
     const id = randomUUID();
     const startedAt = performance.now();
-    database.createRun(id, judge.model, input.data);
+    database.createRun(id, judge.model, input, {
+      goldenCaseId: body.goldenCaseId,
+      modelVersion: body.modelVersion,
+    });
 
     try {
-      const judged = await judge.evaluate(input.data);
+      const judged = await judge.evaluate(input);
       const latencyMs = Math.round(performance.now() - startedAt);
       const inputPrice = config.deepSeekInputUsdPerMillion;
       const outputPrice = config.deepSeekOutputUsdPerMillion;
