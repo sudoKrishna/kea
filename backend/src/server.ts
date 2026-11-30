@@ -18,10 +18,10 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
     server.close((error) => {
       void database.close().then(() => {
-      if (error) {
-        console.error("Failed to close the HTTP server cleanly", error.message);
-        process.exitCode = 1;
-      }
+        if (error) {
+          console.error("Failed to close the HTTP server cleanly", error.message);
+          process.exitCode = 1;
+        }
       });
     });
   });
