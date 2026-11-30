@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
 import { PrismaClient } from "@prisma/client";
 import type { EvaluationInput, EvaluationRun, JudgeResult } from "../domain/evaluation.js";
 import type { CreateGoldenCase, GoldenCase } from "../domain/golden-case.js";
@@ -15,7 +16,10 @@ export class EvaluationDatabase {
   constructor(databasePath?: string) {
     // DATABASE_URL is also used by Prisma migrations. The optional path keeps the
     // previous constructor signature while the Prisma datasource owns the connection.
-    void databasePath;
+    if (!process.env.DATABASE_URL) {
+      const absolutePath = resolve(process.cwd(), databasePath ?? "./data/kea.sqlite");
+      process.env.DATABASE_URL = "file:" + absolutePath;
+    }
     this.database = new PrismaClient();
   }
 
