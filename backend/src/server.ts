@@ -2,7 +2,7 @@ import { config } from "./config.js";
 import { EvaluationDatabase } from "./db/database.js";
 import { createApp } from "./app.js";
 
-const database = new EvaluationDatabase(config.databasePath);
+const database = new EvaluationDatabase(config.databaseUrl);
 const app = createApp(database);
 const server = app.listen(config.port, config.host, () => {
   console.info("Kea backend listening at http://" + config.host + ":" + config.port);
