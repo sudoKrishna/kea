@@ -9,8 +9,6 @@ import type {
   RegressionStatus,
 } from "../domain/regression.js";
 
-type DatabaseClient = PrismaClient | Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
-
 export class EvaluationDatabase {
   private readonly database: PrismaClient;
 
