@@ -11,8 +11,38 @@ The default OpenAI-compatible DeepSeek endpoint is https://api.deepseek.com and 
 ## API
 
 - GET /health
-- POST /api/v1/evaluations with prompt, candidateResponse, and optional referenceAnswer
+- POST /api/v1/golden-cases with name, prompt, referenceAnswer, and optional tags
+- GET /api/v1/golden-cases and GET /api/v1/golden-cases/:id
+- POST /api/v1/evaluations with prompt and candidateResponse, or goldenCaseId, candidateResponse, and modelVersion
 - GET /api/v1/evaluations?limit=25&offset=0
 - GET /api/v1/evaluations/:id
+- POST /api/v1/regressions with baselineVersion, candidateVersion, and optional scoreDropThreshold
+- GET /api/v1/regressions and GET /api/v1/regressions/:id
 
-Runs are stored in SQLite. Each judgment includes correctness, helpfulness, safety, and faithfulness scores with confidence and rationale, plus measured latency and token usage. Additional provider adapters, inter-judge aggregation, golden datasets, and regression comparison remain follow-up work.
+## Golden case regression flow
+
+Create a case and keep the returned id:
+
+```sh
+curl -X POST http://localhost:8000/api/v1/golden-cases \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"addition","prompt":"What is 2 + 2?","referenceAnswer":"4","tags":["math"]}'
+```
+
+Submit one evaluated response for each version. The API uses the saved prompt and reference answer for that case:
+
+```sh
+curl -X POST http://localhost:8000/api/v1/evaluations \
+  -H 'Content-Type: application/json' \
+  -d '{"goldenCaseId":"<case-id>","candidateResponse":"4","modelVersion":"prompt-v1"}'
+```
+
+Repeat with the new response and a version such as `prompt-v2`, then compare them:
+
+```sh
+curl -X POST http://localhost:8000/api/v1/regressions \
+  -H 'Content-Type: application/json' \
+  -d '{"baselineVersion":"prompt-v1","candidateVersion":"prompt-v2","scoreDropThreshold":0.25}'
+```
+
+The comparison uses the latest successful score for each golden case and version. It reports per-case score deltas, average scores, missing cases, and regressions. Runs and comparisons are stored in SQLite. Each judge result also includes correctness, helpfulness, safety, and faithfulness scores with confidence and rationale, plus measured latency and token usage. Additional provider adapters and inter-judge aggregation remain follow-up work.
