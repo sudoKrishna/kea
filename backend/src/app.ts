@@ -4,6 +4,8 @@ import { config } from "./config.js";
 import { EvaluationDatabase } from "./db/database.js";
 import { DeepSeekJudge } from "./judges/deepseek-judge.js";
 import { registerEvaluationRoutes } from "./routes/evaluations.js";
+import { registerGoldenCaseRoutes } from "./routes/golden-cases.js";
+import { registerRegressionRoutes } from "./routes/regressions.js";
 
 export function createApp(database = new EvaluationDatabase(config.databasePath)) {
   const app = express();
@@ -13,5 +15,7 @@ export function createApp(database = new EvaluationDatabase(config.databasePath)
     response.json({ status: "ok" });
   });
   registerEvaluationRoutes(app, database, new DeepSeekJudge());
+  registerGoldenCaseRoutes(app, database);
+  registerRegressionRoutes(app, database);
   return app;
 }
