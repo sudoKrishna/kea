@@ -10,27 +10,27 @@ const listQuerySchema = z.object({
 });
 
 export function registerGoldenCaseRoutes(app: Express, database: EvaluationDatabase): void {
-  app.post("/api/v1/golden-cases", (request: Request, response: Response): void => {
+  app.post("/api/v1/golden-cases", async (request: Request, response: Response): Promise<void> => {
     const input = createGoldenCaseSchema.safeParse(request.body);
     if (!input.success) {
       response.status(400).json({ error: "Invalid golden case", details: z.treeifyError(input.error) });
       return;
     }
-    const goldenCase = database.createGoldenCase(randomUUID(), input.data);
+    const goldenCase = await database.createGoldenCase(randomUUID(), input.data);
     response.status(201).json(goldenCase);
   });
 
-  app.get("/api/v1/golden-cases", (request: Request, response: Response): void => {
+  app.get("/api/v1/golden-cases", async (request: Request, response: Response): Promise<void> => {
     const query = listQuerySchema.safeParse(request.query);
     if (!query.success) {
       response.status(400).json({ error: "Invalid pagination", details: z.treeifyError(query.error) });
       return;
     }
-    response.json({ items: database.listGoldenCases(query.data.limit, query.data.offset) });
+    response.json({ items: await database.listGoldenCases(query.data.limit, query.data.offset) });
   });
 
-  app.get("/api/v1/golden-cases/:id", (request: Request<{ id: string }>, response: Response): void => {
-    const goldenCase = database.getGoldenCase(request.params.id);
+  app.get("/api/v1/golden-cases/:id", async (request: Request<{ id: string }>, response: Response): Promise<void> => {
+    const goldenCase = await database.getGoldenCase(request.params.id);
     if (!goldenCase) {
       response.status(404).json({ error: "Golden case not found" });
       return;
