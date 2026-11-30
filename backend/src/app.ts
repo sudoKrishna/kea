@@ -2,7 +2,7 @@ import cors from "cors";
 import express from "express";
 import { config } from "./config.js";
 import { EvaluationDatabase } from "./db/database.js";
-import { OpenAIJudge } from "./judges/openai-judge.js";
+import { DeepSeekJudge } from "./judges/deepseek-judge.js";
 import { registerEvaluationRoutes } from "./routes/evaluations.js";
 
 export function createApp(database = new EvaluationDatabase(config.databasePath)) {
@@ -12,6 +12,6 @@ export function createApp(database = new EvaluationDatabase(config.databasePath)
   app.get("/health", (_request, response) => {
     response.json({ status: "ok" });
   });
-  registerEvaluationRoutes(app, database, new OpenAIJudge());
+  registerEvaluationRoutes(app, database, new DeepSeekJudge());
   return app;
 }

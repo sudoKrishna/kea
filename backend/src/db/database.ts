@@ -7,7 +7,7 @@ type EvaluationRow = {
   id: string;
   created_at: string;
   status: EvaluationRun["status"];
-  provider: "openai";
+  provider: EvaluationRun["provider"];
   model: string;
   prompt: string;
   candidate_response: string;
@@ -59,7 +59,7 @@ export class EvaluationDatabase {
     this.database.prepare(`
       INSERT INTO evaluation_runs (
         id, created_at, status, provider, model, prompt, candidate_response, reference_answer
-      ) VALUES (?, ?, 'running', 'openai', ?, ?, ?, ?)
+      ) VALUES (?, ?, 'running', 'deepseek', ?, ?, ?, ?)
     `).run(id, new Date().toISOString(), model, input.prompt, input.candidateResponse, input.referenceAnswer ?? null);
   }
 

@@ -30,7 +30,7 @@ export type EvaluationRun = {
   id: string;
   createdAt: string;
   status: "running" | "succeeded" | "failed";
-  provider: "openai";
+  provider: "deepseek" | "openai";
   model: string;
   input: EvaluationInput;
   result: JudgeResult | null;

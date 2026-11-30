@@ -26,8 +26,8 @@ export function registerEvaluationRoutes(app: Express, database: EvaluationDatab
     try {
       const judged = await judge.evaluate(input.data);
       const latencyMs = Math.round(performance.now() - startedAt);
-      const inputPrice = config.openAiInputUsdPerMillion;
-      const outputPrice = config.openAiOutputUsdPerMillion;
+      const inputPrice = config.deepSeekInputUsdPerMillion;
+      const outputPrice = config.deepSeekOutputUsdPerMillion;
       const costUsd =
         judged.inputTokens !== null && judged.outputTokens !== null &&
         inputPrice !== undefined && outputPrice !== undefined
