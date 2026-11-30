@@ -1,0 +1,77 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model GoldenCase {
+  id             String   @id
+  name           String
+  prompt         String
+  referenceAnswer String  @map("reference_answer")
+  tagsJson       String   @default("[]") @map("tags_json")
+  createdAt      DateTime @map("created_at")
+
+  @@map("golden_cases")
+}
+
+model EvaluationRun {
+  id               String   @id
+  createdAt        DateTime @map("created_at")
+  status           String
+  provider         String
+  model            String
+  goldenCaseId     String?  @map("golden_case_id")
+  modelVersion     String?  @map("model_version")
+  prompt           String
+  candidateResponse String  @map("candidate_response")
+  referenceAnswer  String?  @map("reference_answer")
+  resultJson       String?  @map("result_json")
+  overallScore     Float?   @map("overall_score")
+  confidence       Float?
+  latencyMs        Int?     @map("latency_ms")
+  inputTokens      Int?     @map("input_tokens")
+  outputTokens     Int?     @map("output_tokens")
+  costUsd          Float?   @map("cost_usd")
+
+  @@index([createdAt(sort: Desc)], map: "evaluation_runs_created_at_idx")
+  @@index([goldenCaseId, modelVersion, createdAt(sort: Desc)], map: "evaluation_runs_golden_version_idx")
+  @@map("evaluation_runs")
+}
+
+model RegressionRun {
+  id                  String   @id
+  createdAt           DateTime @map("created_at")
+  baselineVersion     String   @map("baseline_version")
+  candidateVersion    String   @map("candidate_version")
+  scoreDropThreshold  Float    @map("score_drop_threshold")
+  status              String
+  comparedCases       Int      @map("compared_cases")
+  uncoveredCases      Int      @map("uncovered_cases")
+  regressionCount     Int      @map("regression_count")
+  baselineAverage     Float?   @map("baseline_average")
+  candidateAverage    Float?   @map("candidate_average")
+  averageDelta        Float?   @map("average_delta")
+  comparisons         RegressionComparison[]
+
+  @@map("regression_runs")
+}
+
+model RegressionComparison {
+  regressionId          String   @map("regression_id")
+  goldenCaseId          String   @map("golden_case_id")
+  caseName              String   @map("case_name")
+  baselineEvaluationId  String   @map("baseline_evaluation_id")
+  candidateEvaluationId String   @map("candidate_evaluation_id")
+  baselineScore         Float    @map("baseline_score")
+  candidateScore        Float    @map("candidate_score")
+  scoreDelta            Float    @map("score_delta")
+  regressed             Boolean
+  regression            RegressionRun @relation(fields: [regressionId], references: [id], onDelete: Cascade)
+
+  @@id([regressionId, goldenCaseId])
+  @@map("regression_comparisons")
+}
