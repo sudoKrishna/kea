@@ -14,7 +14,7 @@ export interface Judge {
 
 export class JudgeNotConfiguredError extends Error {
   constructor() {
-    super("Configure OPENAI_API_KEY before submitting an evaluation.");
+    super("Configure DEEPSEEK_API_KEY before submitting an evaluation.");
     this.name = "JudgeNotConfiguredError";
   }
 }
