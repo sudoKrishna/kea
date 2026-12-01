@@ -5,16 +5,18 @@ import type {
   RegressionRun,
   RegressionStatus,
 } from "../domain/regression.js";
+import type { Judge } from "../judges/judge.js";
 import { listGoldenCases } from "./golden-cases.js";
 import { prisma } from "./client.js";
 
 export async function createRegressionRun(
   input: CreateRegression,
+  judge: Pick<Judge, "provider" | "model">,
 ): Promise<RegressionRun> {
   const goldenCases = await listGoldenCases(10_000, 0);
   const [baselineRuns, candidateRuns] = await Promise.all([
-    getLatestRunsByVersion(input.baselineVersion),
-    getLatestRunsByVersion(input.candidateVersion),
+    getLatestRunsByVersion(input.baselineVersion, judge),
+    getLatestRunsByVersion(input.candidateVersion, judge),
   ]);
   const caseNames = new Map(goldenCases.map((item) => [item.id, item.name]));
   const sharedCaseIds = [...baselineRuns.keys()].filter((id) =>
@@ -147,11 +149,16 @@ export async function getRegressionRunById(
   };
 }
 
-async function getLatestRunsByVersion(version: string) {
+async function getLatestRunsByVersion(
+  version: string,
+  judge: Pick<Judge, "provider" | "model">,
+) {
   const runs = await prisma.evaluationRun.findMany({
     where: {
       status: "succeeded",
       modelVersion: version,
+      provider: judge.provider,
+      model: judge.model,
       goldenCaseId: { not: null },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],

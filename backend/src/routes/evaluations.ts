@@ -10,9 +10,10 @@ import {
   getGoldenCaseById,
   listEvaluations,
 } from "../db/database.js";
-import { evaluationInputSchema } from "../domain/evaluation.js";
-import type { EvaluationInput } from "../domain/evaluation.js";
-import { JudgeNotConfiguredError, type Judge } from "../judges/judge.js";
+import { evaluationInputSchema, judgeProviderSchema } from "../domain/evaluation.js";
+import type { EvaluationInput, JudgeProvider } from "../domain/evaluation.js";
+import { estimateJudgeCost, evaluatePanel } from "../judges/evaluate-panel.js";
+import { isJudgeNotConfiguredError, type Judge } from "../judges/judge.js";
 
 const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -25,9 +26,19 @@ const evaluationRequestSchema = z
     candidateResponse: z.string().trim().min(1).max(50_000),
     referenceAnswer: z.string().trim().max(50_000).optional(),
     goldenCaseId: z.string().uuid().optional(),
+    judgeMode: z.literal("panel").optional(),
+    judgeWeights: z.partialRecord(judgeProviderSchema, z.number().min(0.001).max(1000)).optional(),
+    judgeProvider: judgeProviderSchema.optional(),
     modelVersion: z.string().trim().min(1).max(120).optional(),
   })
   .superRefine((value, context) => {
+    if (value.judgeMode ? value.judgeProvider : value.judgeWeights) {
+      context.addIssue({
+        code: "custom",
+        path: ["judgeMode"],
+        message: "Choose a single judge or panel mode. Weights apply only to panel mode.",
+      });
+    }
     if (!value.goldenCaseId && !value.prompt) {
       context.addIssue({
         code: "custom",
@@ -44,7 +55,7 @@ const evaluationRequestSchema = z
     }
   });
 
-export function registerEvaluationRoutes(app: Express, judge: Judge): void {
+export function registerEvaluationRoutes(app: Express, judges: Record<JudgeProvider, Judge>): void {
   app.post(
     "/api/v1/evaluations",
     async (request: Request, response: Response): Promise<void> => {
@@ -60,6 +71,7 @@ export function registerEvaluationRoutes(app: Express, judge: Judge): void {
       }
 
       const body = requestInput.data;
+      const judge = judges[body.judgeProvider ?? config.judgeProvider];
       const goldenCase = body.goldenCaseId
         ? await getGoldenCaseById(body.goldenCaseId)
         : undefined;
@@ -101,25 +113,33 @@ export function registerEvaluationRoutes(app: Express, judge: Judge): void {
 
       const id = randomUUID();
       const startedAt = performance.now();
-      await createEvaluationRun(id, judge.model, input, {
+      const panelJudges = Object.values(judges);
+      const judgeIdentity = body.judgeMode === "panel"
+        ? { provider: "panel" as const, model: panelJudges.map(item => item.model).join(" · ") }
+        : judge;
+      await createEvaluationRun(id, judgeIdentity, input, {
         goldenCaseId: body.goldenCaseId,
         modelVersion: body.modelVersion,
       });
 
       try {
+        if (body.judgeMode === "panel") {
+          const { attempts, evaluation } = await evaluatePanel(panelJudges, input, body.judgeWeights ?? {});
+          const latencyMs = Math.round(performance.now() - startedAt);
+          if (!evaluation) {
+            await failEvaluationRun(id, "All panel judges failed.", latencyMs, attempts);
+            response.status(attempts.every(attempt => attempt.status === "failed" && !attempt.configured) ? 503 : 502)
+              .json({ error: "All panel judges failed.", evaluationId: id });
+            return;
+          }
+          await completeEvaluationRun(id, evaluation.result, { ...evaluation, latencyMs }, attempts);
+          response.status(201).json(await getEvaluationById(id));
+          return;
+        }
+
         const judged = await judge.evaluate(input);
         const latencyMs = Math.round(performance.now() - startedAt);
-        const inputPrice = config.deepSeekInputUsdPerMillion;
-        const outputPrice = config.deepSeekOutputUsdPerMillion;
-        const costUsd =
-          judged.inputTokens !== null &&
-          judged.outputTokens !== null &&
-          inputPrice !== undefined &&
-          outputPrice !== undefined
-            ? (judged.inputTokens * inputPrice +
-                judged.outputTokens * outputPrice) /
-              1_000_000
-            : null;
+        const costUsd = estimateJudgeCost(judge, judged);
 
         await completeEvaluationRun(id, judged.result, {
           latencyMs,
@@ -135,7 +155,7 @@ export function registerEvaluationRoutes(app: Express, judge: Judge): void {
         await failEvaluationRun(id, reason, latencyMs);
         console.error("Evaluation run failed", { evaluationId: id, reason });
         response
-          .status(error instanceof JudgeNotConfiguredError ? 503 : 502)
+          .status(isJudgeNotConfiguredError(error) ? 503 : 502)
           .json({
             error: "Evaluation could not be completed",
             evaluationId: id,

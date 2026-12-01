@@ -1,12 +1,13 @@
 # Kea
 
-Kea is an LLM evaluation workspace with a TypeScript/Express API, a Next.js dashboard, and a SQLite database accessed through Prisma ORM.
+Kea is an LLM evaluation workspace with a TypeScript/Express API, a Next.js dashboard, and a PostgreSQL database accessed through Prisma ORM.
 
 ## Requirements
 
 - Bun
 - Node.js 24 or newer
-- A DeepSeek API key
+- Docker with Compose for local PostgreSQL
+- An API key for DeepSeek, Groq, Cerebras, or Cohere
 
 ## Run locally
 
@@ -14,25 +15,34 @@ From the repository root:
 
 ```sh
 bun install
-cp backend/.env.example backend/.env
+cp -n backend/.env.example backend/.env
 ```
 
-Add your key to `backend/.env`:
+Set your judge credentials and PostgreSQL connection URL in `backend/.env`. For example, to use Groq:
 
 ```env
-DEEPSEEK_API_KEY=your_deepseek_api_key
-DATABASE_URL=file:../data/kea.sqlite
+JUDGE_PROVIDER=groq
+GROQ_API_KEY=your_groq_api_key
+DATABASE_URL=postgresql://kea:kea@127.0.0.1:5433/kea
 ```
 
-The database URL points to `backend/data/kea.sqlite`, the same SQLite file used by the previous direct-SQLite backend.
+See the [backend README](backend/README.md) for judge models and pricing settings.
 
-If you already have a database created by the earlier Kea version, baseline it once before starting:
+Start PostgreSQL from the repository root:
 
 ```sh
-bun run --filter @repo/backend db:baseline
+docker compose up -d --wait postgres
 ```
 
-Only run this command for an existing Kea database. For a fresh database, skip it; the backend applies the initial Prisma migration automatically.
+If you have existing SQLite data, run the one-time import into a fresh PostgreSQL database:
+
+```sh
+bun run --filter @repo/backend db:deploy
+bun run --filter @repo/backend db:generate
+bun run --filter @repo/backend db:import-sqlite
+```
+
+The import reads `backend/data/kea.sqlite` by default and preserves IDs, timestamps, and comparisons. It leaves the SQLite file intact and skips IDs already present in PostgreSQL. Pass an absolute file path after `db:import-sqlite` to import a different SQLite database.
 
 Start the API and dashboard in separate terminals:
 
@@ -42,9 +52,15 @@ bun run --filter web dev
 ```
 
 - Dashboard: http://localhost:3000
+- Puzzle Lab: http://localhost:3000/puzzle
+- Locomotion Lab: http://localhost:3000/locomotion
 - API health: http://localhost:8000/health
 
-The backend applies committed migrations before starting. Prisma Client is generated as part of the backend development and build commands.
+Puzzle Lab streams a live room over WebSockets. Select **Start run** to let DeepSeek, Groq, Cerebras, and Cohere play automatically. Configure all four provider keys to complete the room. The room and its round log last as long as the browser connection. If you serve the dashboard from a custom origin, set `WEB_ORIGIN` to that exact origin in `backend/.env`.
+
+Locomotion Lab trains a simplified gait controller in the browser and shows the humanoid from a 3D perspective. The simulator applies gravity and foot support, measures falls and distance, and keeps the strongest controller from each generation. The optional provider feedback reviews numerical telemetry and biases the next parameter search. Simulation and replay work without an API key. Training history stays in the current page session.
+
+The backend applies pending migrations before starting. Prisma Client is generated as part of the backend development and build commands.
 
 ## Prisma commands
 

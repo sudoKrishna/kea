@@ -1,0 +1,9 @@
+Universal Base Characters, Superhero Male, by Quaternius
+License: CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+https://quaternius.com/packs/universalbasecharacters.html
+
+Packaged glTF source:
+https://github.com/programasweights/avatar/blob/main/public/assets/character.glb
+
+Kea assigns athletic clothing colors and drives the skeleton at runtime.

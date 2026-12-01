@@ -1,5 +1,8 @@
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
+import { config } from "../config.js";
+import type { JudgeProvider } from "../domain/evaluation.js";
+import type { Judge } from "../judges/judge.js";
 import {
   createRegressionRun,
   getRegressionRunById,
@@ -12,7 +15,7 @@ const listQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
-export function registerRegressionRoutes(app: Express): void {
+export function registerRegressionRoutes(app: Express, judges: Record<JudgeProvider, Judge>): void {
   app.post(
     "/api/v1/regressions",
     async (request: Request, response: Response): Promise<void> => {
@@ -34,7 +37,8 @@ export function registerRegressionRoutes(app: Express): void {
           });
         return;
       }
-      response.status(201).json(await createRegressionRun(input.data));
+      const judge = judges[input.data.judgeProvider ?? config.judgeProvider];
+      response.status(201).json(await createRegressionRun(input.data, judge));
     },
   );
 

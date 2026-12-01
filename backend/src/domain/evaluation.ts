@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+export const judgeProviderSchema = z.enum(["deepseek", "groq", "cerebras", "cohere"]);
+export type JudgeProvider = z.infer<typeof judgeProviderSchema>;
+type RecordedJudgeProvider = JudgeProvider | "openai";
+
 export const evaluationInputSchema = z.object({
   prompt: z.string().trim().min(1).max(12_000),
   candidateResponse: z.string().trim().min(1).max(50_000),
@@ -28,16 +32,34 @@ export const judgeResultSchema = z.object({
 export type EvaluationInput = z.infer<typeof evaluationInputSchema>;
 export type JudgeResult = z.infer<typeof judgeResultSchema>;
 
+export type JudgeAttempt = {
+  provider: RecordedJudgeProvider;
+  model: string;
+  weight: number;
+  latencyMs: number;
+} & ({
+  status: "succeeded";
+  result: JudgeResult;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  costUsd: number | null;
+} | {
+  status: "failed";
+  configured: boolean;
+  reason: string;
+});
+
 export type EvaluationRun = {
   id: string;
   createdAt: string;
   status: "running" | "succeeded" | "failed";
-  provider: "deepseek" | "openai";
+  provider: RecordedJudgeProvider | "panel";
   model: string;
   goldenCaseId: string | null;
   modelVersion: string | null;
   input: EvaluationInput;
   result: JudgeResult | null;
+  judgeAttempts: JudgeAttempt[];
   overallScore: number | null;
   confidence: number | null;
   latencyMs: number | null;

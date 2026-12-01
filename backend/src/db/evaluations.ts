@@ -2,8 +2,11 @@ import type {
   EvaluationInput,
   EvaluationRun,
   JudgeResult,
+  JudgeAttempt,
 } from "../domain/evaluation.js";
 import { prisma } from "./client.js";
+
+type StoredPanel = { aggregate: JudgeResult | null; attempts: JudgeAttempt[] };
 
 type EvaluationMetrics = {
   latencyMs: number;
@@ -14,7 +17,7 @@ type EvaluationMetrics = {
 
 export async function createEvaluationRun(
   id: string,
-  model: string,
+  judge: Pick<EvaluationRun, "provider" | "model">,
   input: EvaluationInput,
   metadata: { goldenCaseId?: string; modelVersion?: string } = {},
 ): Promise<void> {
@@ -23,8 +26,8 @@ export async function createEvaluationRun(
       id,
       createdAt: new Date(),
       status: "running",
-      provider: "deepseek",
-      model,
+      provider: judge.provider,
+      model: judge.model,
       goldenCaseId: metadata.goldenCaseId ?? null,
       modelVersion: metadata.modelVersion ?? null,
       prompt: input.prompt,
@@ -38,6 +41,7 @@ export async function completeEvaluationRun(
   id: string,
   result: JudgeResult,
   metrics: EvaluationMetrics,
+  attempts?: JudgeAttempt[],
 ): Promise<void> {
   const dimensions = Object.values(result.dimensions);
 
@@ -45,7 +49,7 @@ export async function completeEvaluationRun(
     where: { id },
     data: {
       status: "succeeded",
-      resultJson: JSON.stringify(result),
+      resultJson: JSON.stringify(attempts ? { aggregate: result, attempts } : result),
       overallScore:
         dimensions.reduce((total, item) => total + item.score, 0) /
         dimensions.length,
@@ -65,10 +69,16 @@ export async function failEvaluationRun(
   id: string,
   reason: string,
   latencyMs: number,
+  attempts?: JudgeAttempt[],
 ): Promise<void> {
   await prisma.evaluationRun.update({
     where: { id },
-    data: { status: "failed", failureReason: reason, latencyMs },
+    data: {
+      status: "failed",
+      failureReason: reason,
+      latencyMs,
+      resultJson: attempts ? JSON.stringify({ aggregate: null, attempts }) : null,
+    },
   });
 }
 
@@ -112,6 +122,8 @@ function toEvaluationRun(row: {
   costUsd: number | null;
   failureReason: string | null;
 }): EvaluationRun {
+  const stored = row.resultJson === null ? null : JSON.parse(row.resultJson) as JudgeResult | StoredPanel;
+  const panel = stored !== null && "aggregate" in stored ? stored : null;
   return {
     id: row.id,
     createdAt: row.createdAt.toISOString(),
@@ -127,10 +139,8 @@ function toEvaluationRun(row: {
         ? {}
         : { referenceAnswer: row.referenceAnswer }),
     },
-    result:
-      row.resultJson === null
-        ? null
-        : (JSON.parse(row.resultJson) as JudgeResult),
+    result: stored !== null && "aggregate" in stored ? stored.aggregate : stored,
+    judgeAttempts: panel?.attempts ?? [],
     overallScore: row.overallScore,
     confidence: row.confidence,
     latencyMs: row.latencyMs,
