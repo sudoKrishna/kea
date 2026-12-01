@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TrainingCharts } from "./training-charts";
 import { Viewport } from "./viewport";
 import { createGeneration, gravity, initialPolicy, simulate, targetSpeed, type Focus, type Generation, type Mode, type Trial } from "./simulation";
 import styles from "./lab.module.css";
@@ -102,11 +103,11 @@ export default function LocomotionLab() {
   }
 
   return (
-    <main className={styles.shell}>
+    <main className={`${styles.shell} dashboard-shell`}>
       <header className={styles.header}>
         <Link className={styles.brand} href="/"><span aria-hidden="true">K</span> Kea</Link>
         <nav aria-label="Workspace">
-          <Link href="/">Evaluations</Link><Link href="/puzzle">Puzzle Lab</Link><Link href="/locomotion" aria-current="page">Locomotion</Link>
+          <Link href="/workspace">Evaluations</Link><Link href="/puzzle">Puzzle Lab</Link><Link href="/locomotion" aria-current="page">Locomotion</Link>
         </nav>
       </header>
       <div className={styles.main}>
@@ -134,8 +135,9 @@ export default function LocomotionLab() {
               </div>
             </div>
             <div className={styles.viewport}>
-              <Viewport playbackId={replayKey} frames={shown.frames} orbit={orbit} playing={replay !== null} />
+              <Viewport playbackId={replayKey} frames={shown.frames} orbit={orbit} onOrbitChange={setOrbit} playing={replay !== null} />
               <div className={styles.viewportBadge}>{replay ? shown.metrics.fallen ? "Fall replay" : "Stable trial replay" : "Ready to train"}</div>
+              <span className={styles.viewportHint}>Drag to orbit</span>
             </div>
             <div className={styles.trackStats}>
               <span>Replay distance <strong>{shown.metrics.distance.toFixed(2)} m</strong></span>
@@ -181,6 +183,7 @@ export default function LocomotionLab() {
             <Metric label="Best score" value={best.metrics.score.toFixed(2)} />
             <Metric label="Latest falls" value={latest ? `${latest.failures} / ${latest.trials}` : "—"} />
           </div>
+          <div className={styles.charts}><TrainingCharts history={history} baseline={baseline} /></div>
           {latest && <div className={styles.replays}>
             <button className={styles.secondary} onClick={() => show(baseline)}>Replay baseline</button>
             <button className={styles.secondary} onClick={() => show(best)}>Replay best</button>

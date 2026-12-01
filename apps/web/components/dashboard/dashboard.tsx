@@ -12,6 +12,7 @@ import {
 import { Dialog, DialogContent } from "../ui/dialog";
 import { EvaluationCharts } from "./evaluation-charts";
 import { FailureModesList } from "./failure-modes-list";
+import { FlightCharts } from "./flight-charts";
 import { Header } from "./header";
 import { QualityTrendChart } from "./quality-trend-chart";
 import { RecentEvaluationsTable } from "./recent-evaluations-table";
@@ -85,7 +86,7 @@ export function Dashboard() {
   const [data, setData] = useState<DashboardData>();
   const [queued, setQueued] = useState<Evaluation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [active, setActive] = useState("/");
+  const [active, setActive] = useState("/workspace");
   const [connection, setConnection] = useState<Connection>("checking");
   const [menu, setMenu] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -125,7 +126,7 @@ export function Dashboard() {
   useEffect(() => {
     const controller = new AbortController();
     function updateLocation() {
-      setActive(window.location.hash === "#runs" ? "#runs" : "/");
+      setActive(window.location.hash === "#runs" ? "#runs" : "/workspace");
     }
     queueMicrotask(() => {
       if (controller.signal.aborted) return;
@@ -208,10 +209,11 @@ export function Dashboard() {
               modes={data?.failureModes}
               dimensions={data?.qualityDimensions}
             />
+            <FlightCharts />
             <RecentEvaluationsTable evaluations={evaluations} />
           </div>
           <footer className="mt-5 text-xs text-muted-foreground">
-            Sample data
+            Evaluation overview uses sample data.
           </footer>
         </motion.div>
       </main>

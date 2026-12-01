@@ -6,6 +6,7 @@ type CompleteJson = (
   messages: OpenAI.ChatCompletionMessageParam[],
   signal?: AbortSignal,
   tokenLimit?: number,
+  options?: { disableThinking?: boolean },
 ) => Promise<{ payload: unknown; inputTokens: number | null; outputTokens: number | null }>;
 
 type CompleteText = (
@@ -64,6 +65,7 @@ export function createChatCompletionJudge(
     signal: AbortSignal | undefined,
     json: boolean,
     tokenLimit?: number,
+    disableThinking = false,
   ) {
     const limit = tokenLimit === undefined ? {} :
       provider === "groq" || provider === "cerebras"
@@ -74,6 +76,7 @@ export function createChatCompletionJudge(
       temperature: 0,
       ...options.completionOptions,
       ...limit,
+      ...(provider === "deepseek" && disableThinking && { thinking: { type: "disabled" } }),
       ...(json && { response_format: { type: "json_object" } }),
       messages,
     }, { signal });
@@ -92,8 +95,8 @@ export function createChatCompletionJudge(
   }
 
   const completeText: CompleteText = (messages, signal, tokenLimit) => complete(messages, signal, false, tokenLimit);
-  const completeJson: CompleteJson = async (messages, signal, tokenLimit) => {
-    const { text, inputTokens, outputTokens } = await complete(messages, signal, true, tokenLimit);
+  const completeJson: CompleteJson = async (messages, signal, tokenLimit, options) => {
+    const { text, inputTokens, outputTokens } = await complete(messages, signal, true, tokenLimit, options?.disableThinking);
     return { payload: JSON.parse(text) as unknown, inputTokens, outputTokens };
   };
 

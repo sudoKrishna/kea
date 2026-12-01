@@ -1,0 +1,251 @@
+.landing {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  overflow: hidden;
+  color: #f3f3f5;
+  background: radial-gradient(
+    ellipse at 78% 5%,
+    #1a1b30 0%,
+    #11121f 29%,
+    #090a13 63%,
+    #07080e 100%
+  );
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+  color-scheme: dark;
+}
+
+.scrim {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 100svh;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgb(8 9 15 / 43%), transparent 72%),
+    linear-gradient(0deg, rgb(7 8 14 / 30%), transparent 46%);
+}
+
+.header {
+  width: min(100% - 64px, 1392px);
+  min-height: 88px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  color: #ffffff;
+  border-radius: 5px;
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.065em;
+}
+
+.brandAccent {
+  color: #ff0033;
+}
+
+.nav,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 3vw, 24px);
+}
+
+.aboutLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 0;
+  border-radius: 4px;
+  color: #c5c6d1;
+  font-size: 13px;
+  transition: color 150ms;
+}
+
+.aboutLink:hover {
+  color: #ffffff;
+}
+
+.actions {
+  flex-wrap: wrap;
+  margin-top: 32px;
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding-inline: 13px;
+  border: 1px solid #ffffff30;
+  border-radius: 999px;
+  color: #e1e1e8;
+  font-size: 13px;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+
+.navLink:hover {
+  border-color: #ffffff65;
+  background: #ffffff12;
+}
+
+.hero {
+  display: grid;
+  align-items: center;
+  min-height: calc(100svh - 88px);
+  width: min(100% - 64px, 1220px);
+  margin-inline: auto;
+  padding: 34px 0 112px;
+}
+
+.copy {
+  width: min(100%, 910px);
+}
+
+.copy h1 {
+  font-size: clamp(3.2rem, 7.4vw, 7.1rem);
+  font-weight: 500;
+  letter-spacing: -0.075em;
+  line-height: 0.99;
+  text-wrap: balance;
+}
+
+.copy p {
+  margin-top: 25px;
+  max-width: 29rem;
+  color: #bdbdcb;
+  font-size: clamp(1rem, 1.7vw, 1.15rem);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 17px;
+  min-height: 48px;
+  border-radius: 10px;
+  background: #eeeef4;
+  color: #171722;
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    background-color 150ms,
+    transform 150ms;
+}
+
+.cta:hover {
+  transform: translateY(-2px);
+  background: #ffffff;
+}
+
+.landing a:focus-visible {
+  outline-color: #ff5978;
+}
+
+.about {
+  width: min(100% - 64px, 760px);
+  margin-inline: auto;
+  padding: 64px 0 96px;
+  border-top: 1px solid #ffffff26;
+  scroll-margin-top: 16px;
+}
+
+.about h2 {
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+}
+
+.intro {
+  margin-top: 10px;
+  color: #bbbdcc;
+  line-height: 1.6;
+}
+
+.notes {
+  display: grid;
+  gap: 24px;
+  max-width: 42rem;
+  margin-top: 30px;
+  padding-inline-start: 1.2rem;
+  list-style: disc;
+}
+
+.notes li {
+  padding-inline-start: 0.25rem;
+}
+
+.notes li::marker {
+  color: #a5a5b8;
+  font-size: 0.85em;
+}
+
+.notes h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.notes p {
+  margin-top: 4px;
+  color: #b9bbcb;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .header,
+  .hero,
+  .about {
+    width: calc(100% - 38px);
+  }
+
+  .header {
+    min-height: 70px;
+  }
+
+  .hero {
+    min-height: calc(100svh - 70px);
+    padding: 32px 0 72px;
+  }
+
+  .copy h1 {
+    font-size: clamp(2.4rem, 9.6vw, 3.65rem);
+  }
+
+  .copy p {
+    margin-top: 18px;
+  }
+
+  .actions {
+    margin-top: 24px;
+  }
+
+  .about {
+    padding: 44px 0 60px;
+  }
+
+  .notes {
+    margin-top: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta,
+  .navLink {
+    transition: none;
+  }
+
+  .cta:hover {
+    transform: none;
+  }
+}
