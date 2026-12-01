@@ -149,13 +149,13 @@ export function createHumanScene(canvas: HTMLCanvasElement, onReady: () => void)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "low-power" });
   renderer.shadowMap.enabled = true;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#101b28");
-  scene.fog = new THREE.Fog("#101b28", 13, 28);
+  scene.background = new THREE.Color("#ffffff");
+  scene.fog = new THREE.Fog("#ffffff", 13, 28);
   const camera = new THREE.PerspectiveCamera(37, 1, 0.1, 55);
   const stage = new THREE.Group();
   scene.add(stage);
-  scene.add(new THREE.HemisphereLight("#effaff", "#3f5565", 2.1));
-  const key = new THREE.DirectionalLight("#fff2d9", 2.4);
+  scene.add(new THREE.HemisphereLight("#ffffff", "#a5a7ad", 1.6));
+  const key = new THREE.DirectionalLight("#fffaf1", 2.1);
   key.position.set(1.8, 5, 3.7);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -165,17 +165,17 @@ export function createHumanScene(canvas: HTMLCanvasElement, onReady: () => void)
   key.shadow.camera.bottom = -4;
   key.shadow.normalBias = 0.025;
   scene.add(key, key.target);
-  const fill = new THREE.DirectionalLight("#bad9ff", 1.15);
+  const fill = new THREE.DirectionalLight("#edf1ff", 0.8);
   fill.position.set(-4, 2, -2);
   scene.add(fill);
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 12), new THREE.MeshStandardMaterial({ color: "#182c38", roughness: 0.94 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 12), new THREE.MeshStandardMaterial({ color: "#eeefef", roughness: 0.94 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.x = 9;
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const track = new THREE.Mesh(new THREE.PlaneGeometry(40, 1.8), new THREE.MeshStandardMaterial({ color: "#264253", roughness: 0.91 }));
+  const track = new THREE.Mesh(new THREE.PlaneGeometry(40, 1.8), new THREE.MeshStandardMaterial({ color: "#e1e4e9", roughness: 0.91 }));
   track.rotation.x = -Math.PI / 2;
   track.position.set(9, 0.004, 0);
   track.receiveShadow = true;
@@ -185,11 +185,11 @@ export function createHumanScene(canvas: HTMLCanvasElement, onReady: () => void)
   for (let x = -10; x <= 28; x++) lines.push(x, 0.011, -4.5, x, 0.011, 4.5);
   for (let z = -4.5; z <= 4.5; z += 0.9) lines.push(-10, 0.011, z, 28, 0.011, z);
   const grid = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(lines, 3));
-  scene.add(new THREE.LineSegments(grid, new THREE.LineBasicMaterial({ color: "#557082", opacity: 0.42, transparent: true })));
+  scene.add(new THREE.LineSegments(grid, new THREE.LineBasicMaterial({ color: "#7c8292", opacity: 0.42, transparent: true })));
   const border = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(
     [-10, 0.014, -0.9, 28, 0.014, -0.9, -10, 0.014, 0.9, 28, 0.014, 0.9], 3,
   ));
-  scene.add(new THREE.LineSegments(border, new THREE.LineBasicMaterial({ color: "#6bacae" })));
+  scene.add(new THREE.LineSegments(border, new THREE.LineBasicMaterial({ color: "#777d91" })));
 
   let rig: PoseRig | undefined;
   let disposed = false;

@@ -34,8 +34,8 @@ export default function Home() {
           <a href="#about" className={styles.aboutLink}>
             Notes
           </a>
-          <Link href="/workspace" className={styles.navLink}>
-            Workspace <ArrowUpRight size={15} aria-hidden />
+          <Link href="/benchmark" className={styles.navLink}>
+            Benchmark chat <ArrowUpRight size={15} aria-hidden />
           </Link>
         </nav>
       </header>
@@ -52,7 +52,7 @@ export default function Home() {
               scores compare.
             </p>
             <div className={styles.actions}>
-              <Link href="/benchmark" className={styles.cta}>
+              <Link href="/workspace" className={styles.cta}>
                 Start benchmarking <ArrowUpRight size={18} aria-hidden />
               </Link>
               <a href="#about" className={styles.aboutLink}>

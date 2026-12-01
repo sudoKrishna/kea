@@ -12,6 +12,7 @@ import {
 import { Dialog, DialogContent } from "../ui/dialog";
 import { EvaluationCharts } from "./evaluation-charts";
 import { FailureModesList } from "./failure-modes-list";
+import { FlightCharts } from "./flight-charts";
 import { Header } from "./header";
 import { QualityTrendChart } from "./quality-trend-chart";
 import { RecentEvaluationsTable } from "./recent-evaluations-table";
@@ -208,10 +209,11 @@ export function Dashboard() {
               modes={data?.failureModes}
               dimensions={data?.qualityDimensions}
             />
+            <FlightCharts />
             <RecentEvaluationsTable evaluations={evaluations} />
           </div>
           <footer className="mt-5 text-xs text-muted-foreground">
-            Sample data
+            Evaluation overview uses sample data.
           </footer>
         </motion.div>
       </main>

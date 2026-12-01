@@ -6,9 +6,10 @@ import { drawScene } from "./scene";
 import type { Frame } from "./simulation";
 import styles from "./lab.module.css";
 
-export function Viewport({ frames, orbit, playing, playbackId }: {
+export function Viewport({ frames, orbit, onOrbitChange, playing, playbackId }: {
   frames: Frame[];
   orbit: number;
+  onOrbitChange: (orbit: number) => void;
   playing: boolean;
   playbackId: number;
 }) {
@@ -18,6 +19,7 @@ export function Viewport({ frames, orbit, playing, playbackId }: {
   const renderer = useRef<ReturnType<typeof createHumanScene> | null>(null);
   const paintRef = useRef<() => void>(() => undefined);
   const playhead = useRef(0);
+  const drag = useRef<{ id: number; x: number; orbit: number } | null>(null);
   const [humanReady, setHumanReady] = useState(false);
 
   useEffect(() => {
@@ -119,7 +121,18 @@ export function Viewport({ frames, orbit, playing, playbackId }: {
 
   return (
     <div ref={host} className={styles.canvas} data-renderer={humanReady ? "human" : "illustration"}
-      role="img" aria-label="Perspective view of a human athlete on the simulation track">
+      role="img" aria-label="Perspective view of a human athlete on the simulation track"
+      onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        drag.current = { id: event.pointerId, x: event.clientX, orbit };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={event => {
+        const start = drag.current;
+        if (start?.id !== event.pointerId) return;
+        onOrbitChange(Math.max(-1.1, Math.min(1.1, start.orbit + (event.clientX - start.x) * 0.008)));
+      }}
+      onLostPointerCapture={() => { drag.current = null; }}>
       <canvas ref={illustration} className={styles.canvasLayer} aria-hidden="true" />
       <canvas ref={model} className={styles.canvasLayer} data-visible={humanReady} aria-hidden="true" />
     </div>

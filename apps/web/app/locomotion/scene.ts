@@ -45,34 +45,34 @@ export function drawScene(ctx: CanvasRenderingContext2D, width: number, height: 
     }
   }
   const backdrop = ctx.createLinearGradient(0, 0, 0, height);
-  backdrop.addColorStop(0, "#111d2c");
-  backdrop.addColorStop(1, "#080e18");
+  backdrop.addColorStop(0, "#ffffff");
+  backdrop.addColorStop(1, "#ffffff");
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, width, height);
 
   const start = Math.floor(cameraX) - 5;
   const end = start + 12;
   polygon([{ x: start, y: 0, z: -2.8 }, { x: end, y: 0, z: -2.8 },
-    { x: end, y: 0, z: 2.8 }, { x: start, y: 0, z: 2.8 }], "#152736");
+    { x: end, y: 0, z: 2.8 }, { x: start, y: 0, z: 2.8 }], "#f2f3f4");
   polygon([{ x: start, y: 0.001, z: -0.78 }, { x: end, y: 0.001, z: -0.78 },
-    { x: end, y: 0.001, z: 0.78 }, { x: start, y: 0.001, z: 0.78 }], "#193641");
+    { x: end, y: 0.001, z: 0.78 }, { x: start, y: 0.001, z: 0.78 }], "#e6e8ed");
   for (let x = start; x <= end; x++) {
-    line({ x, y: 0.002, z: -2.8 }, { x, y: 0.002, z: 2.8 }, "#365063", 0.8);
-    line({ x, y: 0.004, z: -0.72 }, { x, y: 0.004, z: -0.55 }, "#86bcb9", 1);
+    line({ x, y: 0.002, z: -2.8 }, { x, y: 0.002, z: 2.8 }, "#cbd0d9", 0.8);
+    line({ x, y: 0.004, z: -0.72 }, { x, y: 0.004, z: -0.55 }, "#757d92", 1);
     const label = project({ x, y: 0.006, z: 1.14 });
-    ctx.fillStyle = "#82aaba";
+    ctx.fillStyle = "#657083";
     ctx.font = "11px monospace";
     if (x >= 0) ctx.fillText(`${x} m`, label.x, label.y);
   }
   for (let z = -2.8; z <= 2.81; z += 0.56) {
-    line({ x: start, y: 0.002, z }, { x: end, y: 0.002, z }, "#2e4957", 0.8);
+    line({ x: start, y: 0.002, z }, { x: end, y: 0.002, z }, "#d4d8e0", 0.8);
   }
-  for (const z of [-0.78, 0.78]) line({ x: start, y: 0.005, z }, { x: end, y: 0.005, z }, "#4a8b89", 1.3);
+  for (const z of [-0.78, 0.78]) line({ x: start, y: 0.005, z }, { x: end, y: 0.005, z }, "#8f95a7", 1.3);
 
   const shadow = project({ x: pose.x + 0.15, y: 0, z: 0 });
   ctx.beginPath();
   ctx.ellipse(shadow.x, shadow.y, shadow.scale * 0.45, shadow.scale * 0.12, -0.1, 0, Math.PI * 2);
-  ctx.fillStyle = "#07131ab0";
+  ctx.fillStyle = "#36405638";
   ctx.fill();
 
   function limb(a: Point, b: Point, radius: number, tone: string) {

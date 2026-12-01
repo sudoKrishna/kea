@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import { createJudges } from "./judges/providers.js";
 import { registerBenchmarkRoutes } from "./routes/benchmark.js";
 import { registerEvaluationRoutes } from "./routes/evaluations.js";
+import { registerFlightRoutes } from "./routes/flight.js";
 import { registerGoldenCaseRoutes } from "./routes/golden-cases.js";
 import { registerLocomotionRoutes } from "./routes/locomotion.js";
 import { registerRegressionRoutes } from "./routes/regressions.js";
@@ -16,6 +17,7 @@ export function createApp(judges = createJudges()) {
     response.json({ status: "ok" });
   });
   registerBenchmarkRoutes(app, judges);
+  registerFlightRoutes(app, judges);
   registerEvaluationRoutes(app, judges);
   registerGoldenCaseRoutes(app);
   registerRegressionRoutes(app, judges);

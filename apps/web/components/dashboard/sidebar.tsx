@@ -2,6 +2,7 @@
 
 import {
   Boxes,
+  Bird,
   FlaskConical,
   Footprints,
   LayoutDashboard,
@@ -20,6 +21,7 @@ const navigation = [
   { name: "Benchmark chat", href: "/benchmark", icon: MessagesSquare },
   { name: "Puzzle lab", href: "/puzzle", icon: Boxes },
   { name: "Locomotion Lab", href: "/locomotion", icon: Footprints },
+  { name: "Sky Trials", href: "/flight", icon: Bird },
 ];
 
 export function Sidebar({
