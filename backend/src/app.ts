@@ -1,20 +1,24 @@
 import cors from "cors";
 import express from "express";
 import { config } from "./config.js";
-import { DeepSeekJudge } from "./judges/deepseek-judge.js";
+import { createJudges } from "./judges/providers.js";
+import { registerBenchmarkRoutes } from "./routes/benchmark.js";
 import { registerEvaluationRoutes } from "./routes/evaluations.js";
 import { registerGoldenCaseRoutes } from "./routes/golden-cases.js";
+import { registerLocomotionRoutes } from "./routes/locomotion.js";
 import { registerRegressionRoutes } from "./routes/regressions.js";
 
-export function createApp() {
+export function createApp(judges = createJudges()) {
   const app = express();
   app.use(cors({ origin: config.webOrigin }));
   app.use(express.json({ limit: "1mb" }));
   app.get("/health", (_request, response) => {
     response.json({ status: "ok" });
   });
-  registerEvaluationRoutes(app, new DeepSeekJudge());
+  registerBenchmarkRoutes(app, judges);
+  registerEvaluationRoutes(app, judges);
   registerGoldenCaseRoutes(app);
-  registerRegressionRoutes(app);
+  registerRegressionRoutes(app, judges);
+  registerLocomotionRoutes(app, judges);
   return app;
 }

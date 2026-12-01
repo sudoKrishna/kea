@@ -2,12 +2,18 @@ import { config } from "./config.js";
 import { disconnectDatabase } from "./db/database.js";
 import { createApp } from "./app.js";
 
-const app = createApp();
+import { createJudges } from "./judges/providers.js";
+import { attachPuzzleSocket } from "./puzzle/socket.js";
+
+const judges = createJudges();
+const app = createApp(judges);
 const server = app.listen(config.port, config.host, () => {
   console.info(
     "Kea backend listening at http://" + config.host + ":" + config.port,
   );
 });
+
+const closePuzzleSocket = attachPuzzleSocket(server, judges);
 
 server.on("error", (error: Error) => {
   console.error("Kea backend failed to start", error.message);
@@ -17,6 +23,7 @@ server.on("error", (error: Error) => {
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
+    closePuzzleSocket();
     server.close((error) => {
       void disconnectDatabase().then(() => {
         if (error) {
