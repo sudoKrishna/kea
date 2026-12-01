@@ -106,7 +106,7 @@ export default function LocomotionLab() {
       <header className={styles.header}>
         <Link className={styles.brand} href="/"><span aria-hidden="true">K</span> Kea</Link>
         <nav aria-label="Workspace">
-          <Link href="/">Evaluations</Link><Link href="/puzzle">Puzzle Lab</Link><Link href="/locomotion" aria-current="page">Locomotion</Link>
+          <Link href="/workspace">Evaluations</Link><Link href="/puzzle">Puzzle Lab</Link><Link href="/locomotion" aria-current="page">Locomotion</Link>
         </nav>
       </header>
       <div className={styles.main}>

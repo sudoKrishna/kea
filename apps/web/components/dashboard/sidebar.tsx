@@ -15,7 +15,7 @@ export const apiUrl =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 const navigation = [
-  { name: "Overview", href: "/", icon: LayoutDashboard },
+  { name: "Overview", href: "/workspace", icon: LayoutDashboard },
   { name: "Evaluations", href: "#runs", icon: FlaskConical },
   { name: "Benchmark chat", href: "/benchmark", icon: MessagesSquare },
   { name: "Puzzle lab", href: "/puzzle", icon: Boxes },
@@ -63,7 +63,7 @@ export function Sidebar({
                 onClick={() => onNavigate?.(href)}
                 aria-current={
                   href === active
-                    ? href === "/"
+                    ? href === "/workspace"
                       ? "page"
                       : "location"
                     : undefined

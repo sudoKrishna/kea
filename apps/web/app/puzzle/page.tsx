@@ -108,7 +108,7 @@ export default function PuzzlePage() {
     <main className={styles.shell}>
       <header className={styles.header}>
         <Link href="/" className={styles.brand}><span aria-hidden="true">K</span> Kea</Link>
-        <nav aria-label="Workspace"><Link href="/">Evaluations</Link><Link href="/puzzle" aria-current="page">Puzzle Lab</Link></nav>
+        <nav aria-label="Workspace"><Link href="/workspace">Evaluations</Link><Link href="/puzzle" aria-current="page">Puzzle Lab</Link></nav>
         <div className={styles.connection} data-online={connection === "online"}>
           <i aria-hidden="true" />{connection === "online" ? "Live socket" : connection === "connecting" ? "Connecting" : "Disconnected"}
         </div>
