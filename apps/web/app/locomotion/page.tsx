@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TrainingCharts } from "./training-charts";
 import { Viewport } from "./viewport";
 import { createGeneration, gravity, initialPolicy, simulate, targetSpeed, type Focus, type Generation, type Mode, type Trial } from "./simulation";
@@ -12,11 +12,9 @@ const providers = { groq: "Groq", deepseek: "DeepSeek", cerebras: "Cerebras", co
 type Provider = keyof typeof providers;
 type Review = { model: string; generation: number; observation: string; recommendation: string; focus: Focus };
 const limit = 16;
-const walking = simulate(initialPolicy, "walk");
-const runningBaseline = simulate(initialPolicy, "run");
-
 export default function LocomotionLab() {
   const [mode, setMode] = useState<Mode>("walk");
+  const [obstaclesEnabled, setObstaclesEnabled] = useState(true);
   const [provider, setProvider] = useState<Provider>("groq");
   const [history, setHistory] = useState<Generation[]>([]);
   const [training, setTraining] = useState(false);
@@ -28,7 +26,7 @@ export default function LocomotionLab() {
   const [judgeError, setJudgeError] = useState("");
   const focus = useRef<Focus | undefined>(undefined);
   const pending = useRef<AbortController | null>(null);
-  const baseline = mode === "walk" ? walking : runningBaseline;
+  const baseline = useMemo(() => simulate(initialPolicy, mode, obstaclesEnabled), [mode, obstaclesEnabled]);
   const latest = history.at(-1);
   const best = latest?.best ?? baseline;
   const shown = replay ?? baseline;
@@ -47,7 +45,7 @@ export default function LocomotionLab() {
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
-          provider, mode, generation: generation.number, failures: generation.failures,
+          provider, mode, obstaclesEnabled, generation: generation.number, failures: generation.failures,
           sample: generation.replay.metrics, best: generation.best.metrics, policy: generation.best.policy,
         }),
       });
@@ -64,7 +62,7 @@ export default function LocomotionLab() {
         setJudging(false);
       }
     }
-  }, [mode, provider]);
+  }, [mode, obstaclesEnabled, provider]);
 
   function show(trial: Trial) {
     setReplay(trial);
@@ -76,7 +74,7 @@ export default function LocomotionLab() {
     const timer = window.setTimeout(() => {
       const number = history.length + 1;
       const prior = history.at(-1);
-      const generation = createGeneration(mode, number, prior?.best, focus.current);
+      const generation = createGeneration(mode, number, prior?.best, focus.current, obstaclesEnabled);
       setHistory(values => [...values, generation]);
       show(generation.replay);
       if ([1, 5, 9, 13].includes(number)) void requestReview(generation);
@@ -86,15 +84,16 @@ export default function LocomotionLab() {
       }
     }, history.length ? 2200 : 80);
     return () => window.clearTimeout(timer);
-  }, [training, history, mode, requestReview]);
+  }, [training, history, mode, obstaclesEnabled, requestReview]);
 
-  function reset(nextMode = mode) {
+  function reset(nextMode = mode, nextObstaclesEnabled = obstaclesEnabled) {
     pending.current?.abort();
     pending.current = null;
     focus.current = undefined;
     setTraining(false);
     setHistory([]);
     setMode(nextMode);
+    setObstaclesEnabled(nextObstaclesEnabled);
     setReview(null);
     setJudgeError("");
     setJudging(false);
@@ -112,11 +111,15 @@ export default function LocomotionLab() {
       </header>
       <div className={styles.main}>
         <div className={styles.intro}>
-          <div><h1>Locomotion Lab</h1><p>Train a humanoid to walk, run, balance, and clear hurdles with a learned jump.</p></div>
+          <div><h1>Locomotion Lab</h1><p>Train a humanoid with a smooth gait, balance control, and optional hurdle jumps.</p></div>
           <div className={styles.controls}>
             <div className={styles.toggle} aria-label="Training goal">
               <button aria-pressed={mode === "walk"} onClick={() => { if (mode !== "walk") reset("walk"); }}>Walk</button>
               <button aria-pressed={mode === "run"} onClick={() => { if (mode !== "run") reset("run"); }}>Run</button>
+            </div>
+            <div className={styles.toggle} aria-label="Hurdle obstacles">
+              <button aria-pressed={obstaclesEnabled} onClick={() => { if (!obstaclesEnabled) reset(mode, true); }}>Obstacles on</button>
+              <button aria-pressed={!obstaclesEnabled} onClick={() => { if (obstaclesEnabled) reset(mode, false); }}>Off</button>
             </div>
             <button className={styles.secondary} onClick={() => reset()} disabled={!latest && !training}>Reset</button>
             <button className={styles.primary} disabled={history.length >= limit} onClick={() => setTraining(value => !value)}>
@@ -128,14 +131,14 @@ export default function LocomotionLab() {
         <div className={styles.layout}>
           <section className={styles.visual} aria-labelledby="viewport-heading">
             <div className={styles.panelHead}>
-              <div><h2 id="viewport-heading">Hurdle course</h2><p>{gravity} m/s² gravity · {targetSpeed(mode).toFixed(2)} m/s target · 3 hurdles</p></div>
+              <div><h2 id="viewport-heading">{obstaclesEnabled ? "Hurdle course" : "Open track"}</h2><p>{gravity} m/s² gravity · {targetSpeed(mode).toFixed(2)} m/s target · {obstaclesEnabled ? "3 hurdles" : "no obstacles"}</p></div>
               <div className={styles.toggle} aria-label="Camera view">
                 <button aria-pressed={orbit !== 0} onClick={() => setOrbit(-0.39)}>Orbit</button>
                 <button aria-pressed={orbit === 0} onClick={() => setOrbit(0)}>Side</button>
               </div>
             </div>
             <div className={styles.viewport}>
-              <Viewport playbackId={replayKey} frames={shown.frames} orbit={orbit} onOrbitChange={setOrbit} playing={replay !== null} />
+              <Viewport playbackId={replayKey} frames={shown.frames} orbit={orbit} onOrbitChange={setOrbit} playing={replay !== null} obstaclesEnabled={obstaclesEnabled} />
               <div className={styles.viewportBadge}>{replay ? shown.metrics.fallen ? "Fall replay" : "Stable trial replay" : "Ready to train"}</div>
               <span className={styles.viewportHint}>Drag to orbit</span>
             </div>
@@ -143,7 +146,7 @@ export default function LocomotionLab() {
               <span>Replay distance <strong>{shown.metrics.distance.toFixed(2)} m</strong></span>
               <span>Upright <strong>{shown.metrics.duration.toFixed(2)} s</strong></span>
               <span>Peak tilt <strong>{shown.metrics.tilt.toFixed(1)}°</strong></span>
-              <span>Hurdles cleared <strong>{shown.metrics.obstaclesCleared} / 3</strong></span>
+              <span>{obstaclesEnabled ? "Hurdles cleared" : "Course"} <strong>{obstaclesEnabled ? `${shown.metrics.obstaclesCleared} / 3` : "Open track"}</strong></span>
             </div>
           </section>
 
@@ -182,7 +185,7 @@ export default function LocomotionLab() {
             <Metric label="Best distance" value={`${best.metrics.distance.toFixed(2)} m`} />
             <Metric label="Best average speed" value={`${best.metrics.speed.toFixed(2)} m/s`} />
             <Metric label="Best score" value={best.metrics.score.toFixed(2)} />
-            <Metric label="Best hurdles" value={`${best.metrics.obstaclesCleared} / 3`} />
+            <Metric label={obstaclesEnabled ? "Best hurdles" : "Course"} value={obstaclesEnabled ? `${best.metrics.obstaclesCleared} / 3` : "Open track"} />
           </div>
           <div className={styles.charts}><TrainingCharts history={history} baseline={baseline} /></div>
           {latest && <div className={styles.replays}>

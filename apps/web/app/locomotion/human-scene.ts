@@ -95,8 +95,8 @@ function rigHuman(model: THREE.Group, stage: THREE.Group): PoseRig {
   const elbowDirection = new THREE.Vector3();
 
   function animate(pose: Frame) {
-    body.position.set(pose.x, pose.height, 0);
-    body.rotation.z = -pose.pitch;
+    body.position.set(pose.x, pose.height - pose.crouch * 0.16, 0);
+    body.rotation.z = -pose.pitch - pose.crouch * 0.14;
     body.updateMatrixWorld(true);
 
     figure.forEach((limbs, index) => {
@@ -191,6 +191,8 @@ export function createHumanScene(canvas: HTMLCanvasElement, onReady: () => void)
   ));
   scene.add(new THREE.LineSegments(border, new THREE.LineBasicMaterial({ color: "#777d91" })));
 
+  const hurdles = new THREE.Group();
+  scene.add(hurdles);
   const hurdleMaterial = new THREE.MeshStandardMaterial({ color: "#c57b3c", roughness: 0.68 });
   const stripeMaterial = new THREE.MeshStandardMaterial({ color: "#f3dfb8", roughness: 0.72 });
   const postMaterial = new THREE.MeshStandardMaterial({ color: "#53606b", roughness: 0.82 });
@@ -199,24 +201,24 @@ export function createHumanScene(canvas: HTMLCanvasElement, onReady: () => void)
     hurdle.position.set(obstacle.x, obstacle.height / 2, 0);
     hurdle.castShadow = true;
     hurdle.receiveShadow = true;
-    scene.add(hurdle);
+    hurdles.add(hurdle);
 
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(obstacle.width + 0.012, obstacle.height * 0.14, 0.116), stripeMaterial);
     stripe.position.set(obstacle.x, obstacle.height * 0.75, 0);
     stripe.castShadow = true;
-    scene.add(stripe);
+    hurdles.add(stripe);
 
     for (const z of [-0.09, 0.09]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, obstacle.height + 0.18, 0.07), postMaterial);
       post.position.set(obstacle.x, (obstacle.height + 0.18) / 2, z);
       post.castShadow = true;
       post.receiveShadow = true;
-      scene.add(post);
+      hurdles.add(post);
       const base = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 0.18), postMaterial);
       base.position.set(obstacle.x, 0.018, z);
       base.castShadow = true;
       base.receiveShadow = true;
-      scene.add(base);
+      hurdles.add(base);
     }
   }
 
@@ -235,8 +237,9 @@ export function createHumanScene(canvas: HTMLCanvasElement, onReady: () => void)
   });
 
   return {
-    render(width: number, height: number, pose: Frame, orbit: number) {
+    render(width: number, height: number, pose: Frame, orbit: number, obstaclesEnabled: boolean) {
       if (!rig) return false;
+      hurdles.visible = obstaclesEnabled;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       if (width !== lastWidth || height !== lastHeight || dpr !== lastDpr) {
         renderer.setPixelRatio(dpr);

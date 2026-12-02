@@ -5,7 +5,7 @@ type Screen = { x: number; y: number; scale: number; depth: number };
 const nearColor = "#6cf5e0";
 const farColor = "#438980";
 
-export function drawScene(ctx: CanvasRenderingContext2D, width: number, height: number, pose: Frame, orbit: number) {
+export function drawScene(ctx: CanvasRenderingContext2D, width: number, height: number, pose: Frame, orbit: number, obstaclesEnabled = true) {
   const magnitude = Math.min(width, height) * 1.66;
   const angle = orbit;
   const cos = Math.cos(angle), sin = Math.sin(angle);
@@ -69,7 +69,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, width: number, height: 
   }
   for (const z of [-0.78, 0.78]) line({ x: start, y: 0.005, z }, { x: end, y: 0.005, z }, "#8f95a7", 1.3);
 
-  for (const [index, obstacle] of obstacleCourse.entries()) {
+  for (const [index, obstacle] of (obstaclesEnabled ? obstacleCourse : []).entries()) {
     const half = obstacle.width / 2;
     const color = index === 1 ? "#bb7134" : "#d38a42";
     polygon([

@@ -2,7 +2,7 @@ export type Mode = "walk" | "run";
 export type Focus = "balance" | "stride" | "cadence" | "drive" | "jump";
 export type Policy = Record<Focus, number>;
 export type Foot = { x: number; y: number };
-export type Frame = { x: number; height: number; pitch: number; feet: [Foot, Foot] };
+export type Frame = { x: number; height: number; pitch: number; crouch: number; feet: [Foot, Foot] };
 export type Metrics = {
   score: number; distance: number; duration: number; speed: number; tilt: number;
   contacts: number; fallen: boolean; obstaclesCleared: number; obstacleHits: number;
@@ -10,7 +10,7 @@ export type Metrics = {
 export type Trial = { policy: Policy; metrics: Metrics; frames: Frame[] };
 export type Generation = { number: number; best: Trial; replay: Trial; failures: number; trials: number };
 
-export const initialPolicy: Policy = { balance: 7, stride: 0.28, cadence: 1.45, drive: 3.6, jump: 0.94 };
+export const initialPolicy: Policy = { balance: 7, stride: 0.28, cadence: 1.45, drive: 3.6, jump: 0.34 };
 export const gravity = 9.81;
 export const obstacleCourse = [
   { x: 2.1, width: 0.42, height: 0.48 },
@@ -21,14 +21,14 @@ const duration = 5;
 const dt = 1 / 120;
 const batchSize = 8;
 const bounds: Record<Focus, [number, number]> = {
-  balance: [1, 42], stride: [0.08, 0.5], cadence: [0.85, 3.8], drive: [0.8, 9], jump: [0.42, 1.25],
+  balance: [1, 42], stride: [0.08, 0.5], cadence: [0.85, 3.8], drive: [0.8, 9], jump: [0.12, 0.58],
 };
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const round = (value: number) => Math.round(value * 100) / 100;
 export const targetSpeed = (mode: Mode) => mode === "walk" ? 1.45 : 3.05;
 
-export function simulate(policy: Policy, mode: Mode): Trial {
+export function simulate(policy: Policy, mode: Mode, obstaclesEnabled = true): Trial {
   let x = 0, height = 0.96, pitch = 0.08, vx = 0.15, vy = 0, omega = 0.2;
   const legs = [-0.1, 0.12].map(anchor => ({ anchor, start: anchor, goal: anchor, swinging: false }));
   let elapsed = 0, peakTilt = 0, contacts = 0, fallen = false;
@@ -36,17 +36,20 @@ export function simulate(policy: Policy, mode: Mode): Trial {
   const frames: Frame[] = [];
   const duty = mode === "walk" ? 0.62 : 0.45;
   const speed = targetSpeed(mode);
+  const course = obstaclesEnabled ? obstacleCourse : [];
   const jumpHeight = policy.jump;
 
   for (let step = 0; step <= duration / dt; step++) {
     elapsed = step * dt;
-    const obstacle = obstacleCourse[nextObstacle];
+    const obstacle = course[nextObstacle];
     const grounded = height <= 0.965 && vy <= 0.12;
-    // A short, anticipatory takeoff window makes jump timing part of the learned policy.
-    if (obstacle && grounded && x >= obstacle.x - 0.74 && x <= obstacle.x - 0.32) {
+    // Load the legs before the hurdle, then use a low, forward arc instead of a vertical hop.
+    if (obstacle && grounded && x >= obstacle.x - 1.05 && x <= obstacle.x - 0.82) {
       vy = Math.sqrt(2 * gravity * jumpHeight);
       jumpCount++;
     }
+    const approach = obstacle ? clamp((1.42 - (obstacle.x - x)) / 0.48, 0, 1) : 0;
+    const crouch = obstaclesEnabled && obstacle && x < obstacle.x - 0.76 ? Math.sin(approach * Math.PI) * 0.12 : 0;
 
     let planted = 0;
     const feet = legs.map((leg, index) => {
@@ -70,9 +73,9 @@ export function simulate(policy: Policy, mode: Mode): Trial {
 
     if (planted) contacts++;
     peakTilt = Math.max(peakTilt, Math.abs(pitch));
-    if (step % 3 === 0) frames.push({ x, height, pitch, feet });
-    const activeObstacle = obstacleCourse.find(item => Math.abs(x - item.x) < item.width / 2 + 0.13);
-    if (activeObstacle && height < activeObstacle.height + 0.58) {
+    if (step % 3 === 0) frames.push({ x, height, pitch, crouch, feet });
+    const activeObstacle = course.find(item => Math.abs(x - item.x) < item.width / 2 + 0.13);
+    if (activeObstacle && height < activeObstacle.height + 0.48) {
       fallen = true;
       obstacleHits++;
       for (let extra = 1; extra <= 12; extra++) {
@@ -81,6 +84,7 @@ export function simulate(policy: Policy, mode: Mode): Trial {
           x: x + vx * t * 0.24,
           height: Math.max(0.2, height - 0.66 * t * t),
           pitch: pitch + (pitch < 0 ? -1 : 1) * (1.47 - Math.abs(pitch)) * t,
+          crouch: 0,
           feet,
         });
       }
@@ -95,6 +99,7 @@ export function simulate(policy: Policy, mode: Mode): Trial {
           x: x + vx * t * 0.24,
           height: Math.max(0.2, height - 0.66 * t * t),
           pitch: pitch + (pitch < 0 ? -1 : 1) * (1.47 - Math.abs(pitch)) * t,
+          crouch: 0,
           feet,
         });
       }
@@ -138,8 +143,8 @@ export function simulate(policy: Policy, mode: Mode): Trial {
   };
 }
 
-export function createGeneration(mode: Mode, number: number, parent?: Trial, focus?: Focus): Generation {
-  const baseline = parent ?? simulate(initialPolicy, mode);
+export function createGeneration(mode: Mode, number: number, parent?: Trial, focus?: Focus, obstaclesEnabled = true): Generation {
+  const baseline = parent ?? simulate(initialPolicy, mode, obstaclesEnabled);
   let seed = (number + 1) * 92821 + (mode === "run" ? 97 : 0);
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -147,14 +152,15 @@ export function createGeneration(mode: Mode, number: number, parent?: Trial, foc
   }
   const candidates = [baseline];
   const spread = Math.max(0.09, 0.43 / Math.sqrt(number + 1));
+  const searchKeys = (Object.keys(bounds) as Focus[]).filter(key => obstaclesEnabled || key !== "jump");
   for (let i = 1; i < batchSize; i++) {
     const policy = { ...baseline.policy };
-    for (const key of Object.keys(bounds) as Focus[]) {
+    for (const key of searchKeys) {
       const [low, high] = bounds[key];
       const bias = key === focus ? 1.65 : 1;
       policy[key] = clamp(policy[key] + (random() * 2 - 1) * (high - low) * spread * bias, low, high);
     }
-    candidates.push(simulate(policy, mode));
+    candidates.push(simulate(policy, mode, obstaclesEnabled));
   }
 
   const best = candidates.reduce((winner, trial) => trial.metrics.score > winner.metrics.score ? trial : winner);

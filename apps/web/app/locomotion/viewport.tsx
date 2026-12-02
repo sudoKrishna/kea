@@ -6,12 +6,13 @@ import { drawScene } from "./scene";
 import type { Frame } from "./simulation";
 import styles from "./lab.module.css";
 
-export function Viewport({ frames, orbit, onOrbitChange, playing, playbackId }: {
+export function Viewport({ frames, orbit, onOrbitChange, playing, playbackId, obstaclesEnabled }: {
   frames: Frame[];
   orbit: number;
   onOrbitChange: (orbit: number) => void;
   playing: boolean;
   playbackId: number;
+  obstaclesEnabled: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const illustration = useRef<HTMLCanvasElement>(null);
@@ -78,6 +79,7 @@ export function Viewport({ frames, orbit, onOrbitChange, playing, playbackId }: 
         x: blend(first.x, second.x),
         height: blend(first.height, second.height),
         pitch: blend(first.pitch, second.pitch),
+        crouch: blend(first.crouch, second.crouch),
         feet: [foot(0), foot(1)],
       };
     }
@@ -87,7 +89,7 @@ export function Viewport({ frames, orbit, onOrbitChange, playing, playbackId }: 
       const { clientWidth: width, clientHeight: height } = element;
       if (!width || !height) return;
       const frame = sampleFrame();
-      if (renderer.current?.render(width, height, frame, orbit)) return;
+      if (renderer.current?.render(width, height, frame, orbit, obstaclesEnabled)) return;
 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const pixelWidth = Math.round(width * dpr);
@@ -97,7 +99,7 @@ export function Viewport({ frames, orbit, onOrbitChange, playing, playbackId }: 
         canvas.height = pixelHeight;
       }
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawScene(context, width, height, frame, orbit);
+      drawScene(context, width, height, frame, orbit, obstaclesEnabled);
     }
 
     function tick(timestamp: number) {
@@ -117,7 +119,7 @@ export function Viewport({ frames, orbit, onOrbitChange, playing, playbackId }: 
       cancelAnimationFrame(animation);
       observer.disconnect();
     };
-  }, [frames, orbit, playing, playbackId]);
+  }, [frames, orbit, playing, playbackId, obstaclesEnabled]);
 
   return (
     <div ref={host} className={styles.canvas} data-renderer={humanReady ? "human" : "illustration"}

@@ -18,6 +18,7 @@ const metricsSchema = z.object({
 const requestSchema = z.object({
   provider: judgeProviderSchema,
   mode: z.enum(["walk", "run"]),
+  obstaclesEnabled: z.boolean(),
   generation: z.number().int().min(1).max(30),
   sample: metricsSchema,
   best: metricsSchema,
@@ -26,7 +27,7 @@ const requestSchema = z.object({
     stride: z.number().min(0.08).max(0.5),
     cadence: z.number().min(0.85).max(3.8),
     drive: z.number().min(0.8).max(9),
-    jump: z.number().min(0.42).max(1.25),
+    jump: z.number().min(0.12).max(0.58),
   }),
   failures: z.number().int().min(0).max(8),
 });
@@ -50,10 +51,12 @@ export function registerLocomotionRoutes(app: Express, judges: ReturnType<typeof
         {
           role: "system",
           content: [
-            "Review telemetry from a simplified humanoid locomotion simulator with gravity, foot support, balance control, and three hurdles that require a timed jump.",
+            `Review telemetry from a simplified humanoid locomotion simulator with gravity, foot support, and balance control. Hurdles are ${telemetry.obstaclesEnabled ? "enabled; three hurdles require low, timed jumps" : "disabled; this trial uses an open track"}.`,
             "A generation contains eight trials. A trial lasts at most five seconds. Compare sample and best telemetry. Tilt is peak degrees and contacts is the fraction of time with foot support.",
             "You received numerical telemetry only. Describe a plausible reason for the fall or stability and ground it in those numbers. Do not claim to have watched a video.",
-            "Obstacle clearance is rewarded and a collision causes a fall. The jump policy parameter controls takeoff height. When the telemetry shows missed hurdles, focus on jump; otherwise choose balance, stride, cadence, or drive based on the gait metrics.",
+            telemetry.obstaclesEnabled
+              ? "Hurdle clearance is rewarded and a collision causes a fall. The jump policy controls a low jump arc. Focus on jump when telemetry shows missed hurdles; otherwise choose balance, stride, cadence, or drive from the gait metrics."
+              : "Hurdles are disabled, so do not focus on jump. Choose balance, stride, cadence, or drive from the gait metrics.",
             "Return one JSON object: observation (max 320 chars), recommendation (max 240 chars), focus (one of balance, stride, cadence, drive, jump).",
             "Focus identifies the controller parameter whose mutation range should increase. The simulator ranks candidates separately.",
           ].join(" "),
