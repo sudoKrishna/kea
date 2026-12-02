@@ -58,7 +58,7 @@ bun run --filter web dev
 
 Puzzle Lab streams a live room over WebSockets. Select **Start run** to let DeepSeek, Groq, Cerebras, and Cohere play automatically. Configure all four provider keys to complete the room. The room and its round log last as long as the browser connection. If you serve the dashboard from a custom origin, set `WEB_ORIGIN` to that exact origin in `backend/.env`.
 
-Locomotion Lab trains a simplified gait controller in the browser and shows the humanoid from a 3D perspective. The simulator applies gravity and foot support, measures falls and distance, and keeps the strongest controller from each generation. The optional provider feedback reviews numerical telemetry and biases the next parameter search. Simulation and replay work without an API key. Training history stays in the current page session.
+Locomotion Lab trains a simplified humanoid controller on a three-hurdle course. Trials simulate gravity, foot support, balance, and a policy-controlled jump; collisions and hurdle clearance affect the score. The strongest controller becomes the next generation's parent, while optional provider feedback can focus the parameter search. Simulation and replay work without an API key. Training history stays in the current page session.
 
 The backend applies pending migrations before starting. Prisma Client is generated as part of the backend development and build commands.
 

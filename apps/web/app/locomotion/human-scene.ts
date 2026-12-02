@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import type { Frame } from "./simulation";
+import { obstacleCourse, type Frame } from "./simulation";
 
 type Segment = { bone: THREE.Object3D; axis: THREE.Vector3; rest: THREE.Quaternion };
 type PoseRig = { animate: (pose: Frame) => void };
@@ -190,6 +190,35 @@ export function createHumanScene(canvas: HTMLCanvasElement, onReady: () => void)
     [-10, 0.014, -0.9, 28, 0.014, -0.9, -10, 0.014, 0.9, 28, 0.014, 0.9], 3,
   ));
   scene.add(new THREE.LineSegments(border, new THREE.LineBasicMaterial({ color: "#777d91" })));
+
+  const hurdleMaterial = new THREE.MeshStandardMaterial({ color: "#c57b3c", roughness: 0.68 });
+  const stripeMaterial = new THREE.MeshStandardMaterial({ color: "#f3dfb8", roughness: 0.72 });
+  const postMaterial = new THREE.MeshStandardMaterial({ color: "#53606b", roughness: 0.82 });
+  for (const obstacle of obstacleCourse) {
+    const hurdle = new THREE.Mesh(new THREE.BoxGeometry(obstacle.width, obstacle.height, 0.11), hurdleMaterial);
+    hurdle.position.set(obstacle.x, obstacle.height / 2, 0);
+    hurdle.castShadow = true;
+    hurdle.receiveShadow = true;
+    scene.add(hurdle);
+
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(obstacle.width + 0.012, obstacle.height * 0.14, 0.116), stripeMaterial);
+    stripe.position.set(obstacle.x, obstacle.height * 0.75, 0);
+    stripe.castShadow = true;
+    scene.add(stripe);
+
+    for (const z of [-0.09, 0.09]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, obstacle.height + 0.18, 0.07), postMaterial);
+      post.position.set(obstacle.x, (obstacle.height + 0.18) / 2, z);
+      post.castShadow = true;
+      post.receiveShadow = true;
+      scene.add(post);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 0.18), postMaterial);
+      base.position.set(obstacle.x, 0.018, z);
+      base.castShadow = true;
+      base.receiveShadow = true;
+      scene.add(base);
+    }
+  }
 
   let rig: PoseRig | undefined;
   let disposed = false;

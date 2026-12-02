@@ -1,18 +1,27 @@
 export type Mode = "walk" | "run";
-export type Focus = "balance" | "stride" | "cadence" | "drive";
+export type Focus = "balance" | "stride" | "cadence" | "drive" | "jump";
 export type Policy = Record<Focus, number>;
 export type Foot = { x: number; y: number };
 export type Frame = { x: number; height: number; pitch: number; feet: [Foot, Foot] };
-export type Metrics = { score: number; distance: number; duration: number; speed: number; tilt: number; contacts: number; fallen: boolean };
+export type Metrics = {
+  score: number; distance: number; duration: number; speed: number; tilt: number;
+  contacts: number; fallen: boolean; obstaclesCleared: number; obstacleHits: number;
+};
 export type Trial = { policy: Policy; metrics: Metrics; frames: Frame[] };
 export type Generation = { number: number; best: Trial; replay: Trial; failures: number; trials: number };
-export const initialPolicy: Policy = { balance: 2, stride: 0.38, cadence: 1.1, drive: 3 };
+
+export const initialPolicy: Policy = { balance: 7, stride: 0.28, cadence: 1.45, drive: 3.6, jump: 0.94 };
 export const gravity = 9.81;
+export const obstacleCourse = [
+  { x: 2.1, width: 0.42, height: 0.48 },
+  { x: 4.35, width: 0.48, height: 0.62 },
+  { x: 6.6, width: 0.42, height: 0.52 },
+] as const;
 const duration = 5;
 const dt = 1 / 120;
 const batchSize = 8;
 const bounds: Record<Focus, [number, number]> = {
-  balance: [1, 42], stride: [0.08, 0.5], cadence: [0.85, 3.8], drive: [0.8, 9],
+  balance: [1, 42], stride: [0.08, 0.5], cadence: [0.85, 3.8], drive: [0.8, 9], jump: [0.42, 1.25],
 };
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -20,15 +29,25 @@ const round = (value: number) => Math.round(value * 100) / 100;
 export const targetSpeed = (mode: Mode) => mode === "walk" ? 1.45 : 3.05;
 
 export function simulate(policy: Policy, mode: Mode): Trial {
-  let x = 0, height = 0.96, pitch = 0.18, vx = 0.15, vy = 0, omega = 0.65;
+  let x = 0, height = 0.96, pitch = 0.08, vx = 0.15, vy = 0, omega = 0.2;
   const legs = [-0.1, 0.12].map(anchor => ({ anchor, start: anchor, goal: anchor, swinging: false }));
   let elapsed = 0, peakTilt = 0, contacts = 0, fallen = false;
+  let jumpCount = 0, nextObstacle = 0, obstacleHits = 0, obstaclesCleared = 0;
   const frames: Frame[] = [];
   const duty = mode === "walk" ? 0.62 : 0.45;
   const speed = targetSpeed(mode);
+  const jumpHeight = policy.jump;
 
   for (let step = 0; step <= duration / dt; step++) {
     elapsed = step * dt;
+    const obstacle = obstacleCourse[nextObstacle];
+    const grounded = height <= 0.965 && vy <= 0.12;
+    // A short, anticipatory takeoff window makes jump timing part of the learned policy.
+    if (obstacle && grounded && x >= obstacle.x - 0.74 && x <= obstacle.x - 0.32) {
+      vy = Math.sqrt(2 * gravity * jumpHeight);
+      jumpCount++;
+    }
+
     let planted = 0;
     const feet = legs.map((leg, index) => {
       const phase = (elapsed * policy.cadence + index * 0.5 + 0.03) % 1;
@@ -40,17 +59,34 @@ export function simulate(policy: Policy, mode: Mode): Trial {
       if (!swinging && leg.swinging) leg.anchor = leg.goal;
       leg.swinging = swinging;
       if (!swinging) {
-        if (Math.hypot(leg.anchor - x, height) < 1.2) planted++;
+        if (grounded && Math.hypot(leg.anchor - x, height - 0.96) < 1.2) planted++;
         return { x: leg.anchor, y: 0 };
       }
       const t = (phase - duty) / (1 - duty);
       const eased = t * t * (3 - 2 * t);
-      return { x: leg.start + (leg.goal - leg.start) * eased, y: (mode === "walk" ? 0.2 : 0.32) * Math.sin(Math.PI * t) };
+      const clearance = mode === "walk" ? 0.2 : 0.32;
+      return { x: leg.start + (leg.goal - leg.start) * eased, y: clearance * Math.sin(Math.PI * t) };
     }) as [Foot, Foot];
 
     if (planted) contacts++;
     peakTilt = Math.max(peakTilt, Math.abs(pitch));
-    if (step % 4 === 0) frames.push({ x, height, pitch, feet });
+    if (step % 3 === 0) frames.push({ x, height, pitch, feet });
+    const activeObstacle = obstacleCourse.find(item => Math.abs(x - item.x) < item.width / 2 + 0.13);
+    if (activeObstacle && height < activeObstacle.height + 0.58) {
+      fallen = true;
+      obstacleHits++;
+      for (let extra = 1; extra <= 12; extra++) {
+        const t = extra / 12;
+        frames.push({
+          x: x + vx * t * 0.24,
+          height: Math.max(0.2, height - 0.66 * t * t),
+          pitch: pitch + (pitch < 0 ? -1 : 1) * (1.47 - Math.abs(pitch)) * t,
+          feet,
+        });
+      }
+      break;
+    }
+
     if (height < 0.52 || Math.abs(pitch) > 0.96) {
       fallen = true;
       for (let extra = 1; extra <= 12; extra++) {
@@ -65,26 +101,39 @@ export function simulate(policy: Policy, mode: Mode): Trial {
       break;
     }
 
-    const horizontal = planted ? clamp((speed - vx) * policy.drive, -5, 6) : 0;
-    const support = planted ? clamp(gravity + (0.96 - height) * 96 - vy * 12, 0, 28) : 0;
-    const torque = planted ? -policy.balance * (pitch - 0.06) - 4.8 * omega : -0.18 * omega;
+    if (obstacle && x > obstacle.x + obstacle.width / 2) {
+      obstaclesCleared++;
+      nextObstacle++;
+    }
+    const airborne = height > 0.99 || vy > 0.16;
+    const horizontal = planted && !airborne ? clamp((speed - vx) * policy.drive, -5, 6) : 0;
+    const support = planted && !airborne ? clamp(gravity + (0.96 - height) * 96 - vy * 12, 0, 28) : 0;
+    const gaitLean = clamp((vx - speed) * 0.045, -0.08, 0.08);
+    const torque = planted && !airborne
+      ? -policy.balance * (pitch - gaitLean) - 5.8 * omega
+      : -0.28 * omega;
     vx += (horizontal - vx * 0.19) * dt;
     vy += (support - gravity) * dt;
-    omega += (12.5 * Math.sin(pitch) + horizontal * 0.19 + torque) * dt;
+    omega += (12.5 * Math.sin(pitch) + horizontal * 0.12 + torque) * dt;
     x += vx * dt;
     height += vy * dt;
+    if (height <= 0.96 && vy < 0) {
+      height = 0.96;
+      vy = 0;
+    }
     pitch += omega * dt;
   }
 
   const contactRatio = contacts / (elapsed / dt + 1);
   const gaitPenalty = mode === "run" ? Math.max(0, contactRatio - 0.95) * 5 : 0;
-  const score = x + elapsed * 0.7 - peakTilt * 1.2 - gaitPenalty - (fallen ? 2 : 0);
+  const score = x + elapsed * 0.7 + obstaclesCleared * 1.4 - obstacleHits * 2 - peakTilt * 1.2 - gaitPenalty - (fallen ? 2 : 0) - jumpCount * 0.04;
   return {
     policy,
     frames,
     metrics: {
       score: round(score), distance: round(x), duration: round(elapsed), speed: round(x / Math.max(dt, elapsed)),
       tilt: round(peakTilt * 180 / Math.PI), contacts: round(contactRatio * 100) / 100, fallen,
+      obstaclesCleared, obstacleHits,
     },
   };
 }

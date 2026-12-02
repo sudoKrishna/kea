@@ -1,4 +1,4 @@
-import type { Frame } from "./simulation";
+import { obstacleCourse, type Frame } from "./simulation";
 
 type Point = { x: number; y: number; z: number };
 type Screen = { x: number; y: number; scale: number; depth: number };
@@ -68,6 +68,27 @@ export function drawScene(ctx: CanvasRenderingContext2D, width: number, height: 
     line({ x: start, y: 0.002, z }, { x: end, y: 0.002, z }, "#d4d8e0", 0.8);
   }
   for (const z of [-0.78, 0.78]) line({ x: start, y: 0.005, z }, { x: end, y: 0.005, z }, "#8f95a7", 1.3);
+
+  for (const [index, obstacle] of obstacleCourse.entries()) {
+    const half = obstacle.width / 2;
+    const color = index === 1 ? "#bb7134" : "#d38a42";
+    polygon([
+      { x: obstacle.x - half, y: 0, z: -0.7 }, { x: obstacle.x + half, y: 0, z: -0.7 },
+      { x: obstacle.x + half, y: obstacle.height, z: -0.7 }, { x: obstacle.x - half, y: obstacle.height, z: -0.7 },
+    ], color, "#83512e");
+    polygon([
+      { x: obstacle.x + half, y: 0, z: -0.7 }, { x: obstacle.x + half, y: 0, z: 0.7 },
+      { x: obstacle.x + half, y: obstacle.height, z: 0.7 }, { x: obstacle.x + half, y: obstacle.height, z: -0.7 },
+    ], "#a96132", "#83512e");
+    polygon([
+      { x: obstacle.x - half, y: obstacle.height * 0.68, z: -0.7 }, { x: obstacle.x + half, y: obstacle.height * 0.68, z: -0.7 },
+      { x: obstacle.x + half, y: obstacle.height * 0.82, z: -0.7 }, { x: obstacle.x - half, y: obstacle.height * 0.82, z: -0.7 },
+    ], "#f6dfb2");
+    for (const z of [-0.72, 0.72]) {
+      line({ x: obstacle.x - half - 0.09, y: 0, z }, { x: obstacle.x - half - 0.09, y: obstacle.height * 1.35, z }, "#8d653f", 2.2);
+      line({ x: obstacle.x + half + 0.09, y: 0, z }, { x: obstacle.x + half + 0.09, y: obstacle.height * 1.35, z }, "#8d653f", 2.2);
+    }
+  }
 
   const shadow = project({ x: pose.x + 0.15, y: 0, z: 0 });
   ctx.beginPath();

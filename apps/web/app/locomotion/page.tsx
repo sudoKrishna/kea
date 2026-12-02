@@ -112,7 +112,7 @@ export default function LocomotionLab() {
       </header>
       <div className={styles.main}>
         <div className={styles.intro}>
-          <div><h1>Locomotion Lab</h1><p>Train a humanoid to stay upright, build speed, and cover more ground.</p></div>
+          <div><h1>Locomotion Lab</h1><p>Train a humanoid to walk, run, balance, and clear hurdles with a learned jump.</p></div>
           <div className={styles.controls}>
             <div className={styles.toggle} aria-label="Training goal">
               <button aria-pressed={mode === "walk"} onClick={() => { if (mode !== "walk") reset("walk"); }}>Walk</button>
@@ -128,7 +128,7 @@ export default function LocomotionLab() {
         <div className={styles.layout}>
           <section className={styles.visual} aria-labelledby="viewport-heading">
             <div className={styles.panelHead}>
-              <div><h2 id="viewport-heading">Training floor</h2><p>{gravity} m/s² gravity · {targetSpeed(mode).toFixed(2)} m/s target</p></div>
+              <div><h2 id="viewport-heading">Hurdle course</h2><p>{gravity} m/s² gravity · {targetSpeed(mode).toFixed(2)} m/s target · 3 hurdles</p></div>
               <div className={styles.toggle} aria-label="Camera view">
                 <button aria-pressed={orbit !== 0} onClick={() => setOrbit(-0.39)}>Orbit</button>
                 <button aria-pressed={orbit === 0} onClick={() => setOrbit(0)}>Side</button>
@@ -143,6 +143,7 @@ export default function LocomotionLab() {
               <span>Replay distance <strong>{shown.metrics.distance.toFixed(2)} m</strong></span>
               <span>Upright <strong>{shown.metrics.duration.toFixed(2)} s</strong></span>
               <span>Peak tilt <strong>{shown.metrics.tilt.toFixed(1)}°</strong></span>
+              <span>Hurdles cleared <strong>{shown.metrics.obstaclesCleared} / 3</strong></span>
             </div>
           </section>
 
@@ -174,14 +175,14 @@ export default function LocomotionLab() {
 
         <section className={styles.panel} aria-labelledby="results-heading">
           <div className={styles.panelHead}>
-            <div><h2 id="results-heading">Training progress</h2><p>Eight candidates per generation. The highest simulation score becomes the next parent.</p></div>
+            <div><h2 id="results-heading">Training progress</h2><p>Eight candidates per generation. Distance, balance, falls, and cleared hurdles shape the next parent.</p></div>
             <span className={styles.count}>{history.length} / {limit} generations</span>
           </div>
           <div className={styles.metrics}>
             <Metric label="Best distance" value={`${best.metrics.distance.toFixed(2)} m`} />
             <Metric label="Best average speed" value={`${best.metrics.speed.toFixed(2)} m/s`} />
             <Metric label="Best score" value={best.metrics.score.toFixed(2)} />
-            <Metric label="Latest falls" value={latest ? `${latest.failures} / ${latest.trials}` : "—"} />
+            <Metric label="Best hurdles" value={`${best.metrics.obstaclesCleared} / 3`} />
           </div>
           <div className={styles.charts}><TrainingCharts history={history} baseline={baseline} /></div>
           {latest && <div className={styles.replays}>
