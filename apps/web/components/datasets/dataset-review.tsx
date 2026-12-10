@@ -1,8 +1,10 @@
 "use client";
 
-import { Check, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { Check, ShieldCheck, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { apiUrl } from "../dashboard/sidebar";
+import { WorkspacePageShell } from "../dashboard/workspace-page-shell";
+import { Button, Card } from "../ui/primitives";
 
 type Candidate = {
   id: string;
@@ -60,47 +62,62 @@ export function DatasetReview() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f8fa] px-5 py-10 text-[#20232a] md:px-10">
-      <div className="mx-auto max-w-5xl">
-        <a href="/workspace" className="text-sm text-[#667085]">← Kea workspace</a>
-        <div className="mt-8 flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#6b7280]">Data quality</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Review traffic examples</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[#667085]">Check the real user prompt and model answer. Edit the reference answer, then approve it into the golden dataset or reject it.</p>
+    <WorkspacePageShell
+      title="Review traffic examples"
+      description="Turn real user interactions into trusted golden cases. Verify the answer, add a reference response, then approve or reject each candidate."
+      active="/datasets"
+      loading={busy}
+      onRefresh={() => void load()}
+    >
+      <Card className="mb-5 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="grid size-9 place-items-center rounded-lg bg-accent text-accent-foreground"><ShieldCheck size={17} aria-hidden /></span>
+          <div className="min-w-0 flex-1">
+            <label htmlFor="review-key" className="block text-sm font-medium">Reviewer key</label>
+            <p className="mt-0.5 text-xs text-muted-foreground">Used to load the protected review queue.</p>
           </div>
-          <button onClick={() => void load()} disabled={!key || busy} className="inline-flex h-10 items-center gap-2 border border-[#d0d5dd] bg-white px-4 text-sm font-medium disabled:opacity-50">
-            <RefreshCw size={15} /> Refresh queue
-          </button>
+          <input id="review-key" type="password" value={key} onChange={(event) => setKey(event.target.value)} placeholder="DATASET_REVIEW_API_KEY" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground sm:w-72" />
         </div>
-        <div className="mt-7 flex flex-wrap items-center gap-3 border border-[#e4e7ec] bg-white p-4">
-          <ShieldCheck size={18} className="text-[#475467]" />
-          <label htmlFor="review-key" className="text-sm font-medium">Reviewer key</label>
-          <input id="review-key" type="password" value={key} onChange={(event) => setKey(event.target.value)} placeholder="DATASET_REVIEW_API_KEY" className="h-10 min-w-64 flex-1 border border-[#d0d5dd] px-3 text-sm" />
-          <span role="status" className="w-full text-xs text-[#667085]">{message}</span>
-        </div>
-        <div className="mt-5 space-y-4">
-          {candidates.map((candidate) => (
-            <article key={candidate.id} className="border border-[#e4e7ec] bg-white p-5 md:p-6">
-              <div className="flex flex-wrap justify-between gap-2 text-xs text-[#667085]">
-                <span>{candidate.event.source}{candidate.event.modelVersion ? ` · ${candidate.event.modelVersion}` : ""}</span>
-                <time>{new Date(candidate.createdAt).toLocaleString()}</time>
+        <p role="status" className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">{message}</p>
+      </Card>
+
+      <div className="space-y-4">
+        {candidates.map((candidate) => (
+          <Card key={candidate.id} className="p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-accent px-2.5 py-1 font-medium text-accent-foreground">{candidate.event.source}</span>
+                {candidate.event.modelVersion && <span>{candidate.event.modelVersion}</span>}
+                {candidate.event.tags.map((tag) => <span key={tag} className="rounded-full border border-border px-2.5 py-1">{tag}</span>)}
               </div>
-              <h2 className="mt-5 text-xs font-semibold uppercase tracking-wider text-[#667085]">User prompt</h2>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{candidate.event.prompt}</p>
-              <h2 className="mt-5 text-xs font-semibold uppercase tracking-wider text-[#667085]">Model answer from traffic</h2>
-              <p className="mt-2 whitespace-pre-wrap border-l-2 border-[#d0d5dd] pl-3 text-sm leading-6 text-[#475467]">{candidate.event.response}</p>
-              <label htmlFor={`answer-${candidate.id}`} className="mt-5 block text-xs font-semibold uppercase tracking-wider text-[#667085]">Human-verified reference answer</label>
-              <textarea id={`answer-${candidate.id}`} value={answers[candidate.id] ?? ""} onChange={(event) => setAnswers((current) => ({ ...current, [candidate.id]: event.target.value }))} rows={5} className="mt-2 w-full border border-[#d0d5dd] p-3 text-sm leading-6" />
-              <div className="mt-4 flex justify-end gap-2">
-                <button onClick={() => void review(candidate, "reject")} disabled={busy} className="inline-flex h-10 items-center gap-2 border border-[#d0d5dd] px-4 text-sm font-medium disabled:opacity-50"><X size={15} /> Reject</button>
-                <button onClick={() => void review(candidate, "approve")} disabled={busy || !answers[candidate.id]?.trim()} className="inline-flex h-10 items-center gap-2 bg-[#20232a] px-4 text-sm font-medium text-white disabled:opacity-50"><Check size={15} /> Approve to dataset</button>
-              </div>
-            </article>
-          ))}
-          {!busy && key && candidates.length === 0 && <div className="border border-dashed border-[#d0d5dd] bg-white p-10 text-center text-sm text-[#667085]">No pending examples. New ingested traffic will show up here.</div>}
-        </div>
+              <time dateTime={candidate.createdAt}>{new Date(candidate.createdAt).toLocaleString()}</time>
+            </div>
+            <div className="grid gap-5 py-5 md:grid-cols-2">
+              <section>
+                <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">User prompt</h2>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{candidate.event.prompt}</p>
+              </section>
+              <section className="md:border-l md:border-border md:pl-5">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Model response</h2>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{candidate.event.response}</p>
+              </section>
+            </div>
+            <label htmlFor={`answer-${candidate.id}`} className="block text-sm font-medium">Human-verified reference answer</label>
+            <textarea id={`answer-${candidate.id}`} value={answers[candidate.id] ?? ""} onChange={(event) => setAnswers((current) => ({ ...current, [candidate.id]: event.target.value }))} rows={4} className="mt-2 w-full rounded-lg border border-border bg-background p-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground" placeholder="Write the answer you would consider correct…" />
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Button onClick={() => void review(candidate, "reject")} disabled={busy}><X size={15} aria-hidden /> Reject</Button>
+              <Button variant="primary" onClick={() => void review(candidate, "approve")} disabled={busy || !answers[candidate.id]?.trim()}><Check size={15} aria-hidden /> Approve to dataset</Button>
+            </div>
+          </Card>
+        ))}
+        {!busy && key && candidates.length === 0 && (
+          <Card className="border-dashed p-10 text-center">
+            <p className="font-medium">Your review queue is clear</p>
+            <p className="mt-1 text-sm text-muted-foreground">New sampled traffic will appear here for review.</p>
+          </Card>
+        )}
+        {!key && <Card className="border-dashed p-10 text-center"><p className="text-sm text-muted-foreground">Enter a reviewer key to view pending traffic examples.</p></Card>}
       </div>
-    </main>
+    </WorkspacePageShell>
   );
 }
