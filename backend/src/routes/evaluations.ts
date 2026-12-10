@@ -125,6 +125,8 @@ export function registerEvaluationRoutes(app: Express, judges: Record<JudgeProvi
       await createEvaluationRun(id, judgeIdentity, input, {
         goldenCaseId: body.goldenCaseId,
         modelVersion: body.modelVersion,
+        candidateLatencyMs: body.candidateLatencyMs,
+        candidateCostUsd: body.candidateCostUsd,
       });
 
       try {
