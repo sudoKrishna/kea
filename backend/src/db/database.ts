@@ -12,6 +12,11 @@ export {
   listGoldenCases,
 } from "./golden-cases.js";
 export {
+  ingestTrafficEvents,
+  listDatasetCandidates,
+  reviewDatasetCandidate,
+} from "./traffic-datasets.js";
+export {
   createRegressionRun,
   getRegressionRunById,
   listRegressionRuns,

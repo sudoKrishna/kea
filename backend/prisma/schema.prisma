@@ -14,8 +14,41 @@ model GoldenCase {
   referenceAnswer String  @map("reference_answer")
   tagsJson       String   @default("[]") @map("tags_json")
   createdAt      DateTime @map("created_at")
+  sourceCandidate DatasetCandidate?
 
   @@map("golden_cases")
+}
+
+model TrafficEvent {
+  id                String            @id
+  fingerprint       String            @unique
+  source            String
+  modelVersion      String?           @map("model_version")
+  prompt            String
+  response          String
+  tagsJson          String            @default("[]") @map("tags_json")
+  metadataJson      String            @default("{}") @map("metadata_json")
+  createdAt         DateTime          @map("created_at")
+  candidate         DatasetCandidate?
+
+  @@index([createdAt(sort: Desc)], map: "traffic_events_created_at_idx")
+  @@map("traffic_events")
+}
+
+model DatasetCandidate {
+  id              String       @id
+  trafficEventId  String       @unique @map("traffic_event_id")
+  status          String       @default("pending")
+  reviewerNote    String?      @map("reviewer_note")
+  reviewedAnswer  String?      @map("reviewed_answer")
+  goldenCaseId    String?      @unique @map("golden_case_id")
+  createdAt       DateTime     @map("created_at")
+  reviewedAt      DateTime?    @map("reviewed_at")
+  trafficEvent    TrafficEvent  @relation(fields: [trafficEventId], references: [id], onDelete: Cascade)
+  goldenCase      GoldenCase?   @relation(fields: [goldenCaseId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)], map: "dataset_candidates_status_created_at_idx")
+  @@map("dataset_candidates")
 }
 
 model EvaluationRun {

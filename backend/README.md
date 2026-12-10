@@ -29,6 +29,9 @@ Kea averages the successful judges' scores and confidence by weight for each dim
 - GET /health
 - POST /api/v1/golden-cases with name, prompt, referenceAnswer, and optional tags
 - GET /api/v1/golden-cases and GET /api/v1/golden-cases/:id
+- POST /api/v1/traffic/events (requires `x-kea-ingest-key`)
+- GET /api/v1/dataset-candidates?status=pending (requires `x-kea-review-key`)
+- POST /api/v1/dataset-candidates/:id/review (requires `x-kea-review-key`)
 - POST /api/v1/evaluations with prompt and candidateResponse, or goldenCaseId, candidateResponse, and modelVersion
 - GET /api/v1/evaluations?limit=25&offset=0
 - GET /api/v1/evaluations/:id
@@ -62,3 +65,11 @@ curl -X POST http://localhost:8000/api/v1/regressions \
 ```
 
 The comparison uses the latest successful score for each golden case and version. It reports per-case score deltas, average scores, missing cases, and regressions. Runs and comparisons are stored in PostgreSQL. Each judge result also includes correctness, helpfulness, safety, and faithfulness scores with confidence and rationale, plus measured latency and token usage. Regression comparisons currently use single-judge evaluations.
+
+# Traffic dataset review
+
+Kea can ingest real prompt/response samples, deduplicate them, and queue them for human review before they become golden cases.
+
+Set `TRAFFIC_INGEST_API_KEY` and `DATASET_REVIEW_API_KEY` to separate random secrets in the backend environment. Traffic batches are accepted at `POST /api/v1/traffic/events` with the `x-kea-ingest-key` header. Reviewers use the `/datasets` page and the review key to inspect pending items. Approving requires entering a human-verified reference answer; that answer is stored as a golden case in the same transaction as the candidate decision.
+
+See [`docs/platform-architecture.md`](../docs/platform-architecture.md) for the full flow, API example, architecture map, six capability areas, and staged implementation plan.

@@ -3,6 +3,7 @@
 import {
   Boxes,
   Bird,
+  Database,
   FlaskConical,
   Footprints,
   LayoutDashboard,
@@ -18,6 +19,7 @@ export const apiUrl =
 const navigation = [
   { name: "Overview", href: "/workspace", icon: LayoutDashboard },
   { name: "Evaluations", href: "#runs", icon: FlaskConical },
+  { name: "Dataset review", href: "/datasets", icon: Database },
   { name: "Benchmark chat", href: "/benchmark", icon: MessagesSquare },
   { name: "Puzzle lab", href: "/puzzle", icon: Boxes },
   { name: "Locomotion Lab", href: "/locomotion", icon: Footprints },
