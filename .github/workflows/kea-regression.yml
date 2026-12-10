@@ -1,0 +1,65 @@
+name: Kea regression gate
+
+on:
+  workflow_call:
+    inputs:
+      baseline_version:
+        type: string
+        required: true
+      candidate_version:
+        type: string
+        required: true
+      max_cost_increase_percent:
+        type: number
+        required: false
+        default: 25
+      max_latency_increase_percent:
+        type: number
+        required: false
+        default: 25
+    secrets:
+      KEA_API_URL:
+        required: true
+  workflow_dispatch:
+    inputs:
+      baseline_version:
+        description: Baseline model or prompt version
+        type: string
+        required: true
+      candidate_version:
+        description: Candidate model or prompt version
+        type: string
+        required: true
+      max_cost_increase_percent:
+        type: number
+        required: false
+        default: 25
+      max_latency_increase_percent:
+        type: number
+        required: false
+        default: 25
+
+permissions: {}
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Create comparison request
+        env:
+          BASELINE_VERSION: ${{ inputs.baseline_version }}
+          CANDIDATE_VERSION: ${{ inputs.candidate_version }}
+          MAX_COST_INCREASE_PERCENT: ${{ inputs.max_cost_increase_percent }}
+          MAX_LATENCY_INCREASE_PERCENT: ${{ inputs.max_latency_increase_percent }}
+        run: |
+          node -e 'const fs=require("node:fs"); const [baselineVersion,candidateVersion,cost,latency]=process.argv.slice(1); fs.writeFileSync("kea-regression.json", JSON.stringify({baselineVersion,candidateVersion,maxCostIncreasePercent:Number(cost),maxLatencyIncreasePercent:Number(latency)}));' \
+            "$BASELINE_VERSION" "$CANDIDATE_VERSION" "$MAX_COST_INCREASE_PERCENT" "$MAX_LATENCY_INCREASE_PERCENT"
+      - name: Run Kea quality, cost, and latency gate
+        env:
+          KEA_API_URL: ${{ secrets.KEA_API_URL }}
+        run: node packages/cli/src/cli.js regression --file kea-regression.json

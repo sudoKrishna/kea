@@ -4,9 +4,10 @@ import type {
   JudgeResult,
   JudgeAttempt,
 } from "../domain/evaluation.js";
+import type { DeterministicCheck } from "../domain/evaluator.js";
 import { prisma } from "./client.js";
 
-type StoredPanel = { aggregate: JudgeResult | null; attempts: JudgeAttempt[] };
+type StoredEnvelope = { aggregate?: JudgeResult | null; attempts?: JudgeAttempt[]; deterministicChecks?: DeterministicCheck[] };
 
 type EvaluationMetrics = {
   latencyMs: number;
@@ -19,7 +20,7 @@ export async function createEvaluationRun(
   id: string,
   judge: Pick<EvaluationRun, "provider" | "model">,
   input: EvaluationInput,
-  metadata: { goldenCaseId?: string; modelVersion?: string } = {},
+  metadata: { goldenCaseId?: string; modelVersion?: string; candidateLatencyMs?: number; candidateCostUsd?: number } = {},
 ): Promise<void> {
   await prisma.evaluationRun.create({
     data: {
@@ -30,6 +31,8 @@ export async function createEvaluationRun(
       model: judge.model,
       goldenCaseId: metadata.goldenCaseId ?? null,
       modelVersion: metadata.modelVersion ?? null,
+      candidateLatencyMs: metadata.candidateLatencyMs ?? null,
+      candidateCostUsd: metadata.candidateCostUsd ?? null,
       prompt: input.prompt,
       candidateResponse: input.candidateResponse,
       referenceAnswer: input.referenceAnswer ?? null,
@@ -42,6 +45,7 @@ export async function completeEvaluationRun(
   result: JudgeResult,
   metrics: EvaluationMetrics,
   attempts?: JudgeAttempt[],
+  deterministicChecks: DeterministicCheck[] = [],
 ): Promise<void> {
   const dimensions = Object.values(result.dimensions);
 
@@ -49,7 +53,9 @@ export async function completeEvaluationRun(
     where: { id },
     data: {
       status: "succeeded",
-      resultJson: JSON.stringify(attempts ? { aggregate: result, attempts } : result),
+      resultJson: JSON.stringify(attempts || deterministicChecks.length
+        ? { aggregate: result, attempts: attempts ?? [], deterministicChecks }
+        : result),
       overallScore:
         dimensions.reduce((total, item) => total + item.score, 0) /
         dimensions.length,
@@ -117,13 +123,15 @@ function toEvaluationRun(row: {
   overallScore: number | null;
   confidence: number | null;
   latencyMs: number | null;
+  candidateLatencyMs: number | null;
   inputTokens: number | null;
   outputTokens: number | null;
   costUsd: number | null;
+  candidateCostUsd: number | null;
   failureReason: string | null;
 }): EvaluationRun {
-  const stored = row.resultJson === null ? null : JSON.parse(row.resultJson) as JudgeResult | StoredPanel;
-  const panel = stored !== null && "aggregate" in stored ? stored : null;
+  const stored = row.resultJson === null ? null : JSON.parse(row.resultJson) as JudgeResult | StoredEnvelope;
+  const envelope = stored !== null && "aggregate" in stored ? stored : null;
   return {
     id: row.id,
     createdAt: row.createdAt.toISOString(),
@@ -139,14 +147,17 @@ function toEvaluationRun(row: {
         ? {}
         : { referenceAnswer: row.referenceAnswer }),
     },
-    result: stored !== null && "aggregate" in stored ? stored.aggregate : stored,
-    judgeAttempts: panel?.attempts ?? [],
+    result: envelope ? envelope.aggregate ?? null : stored as JudgeResult | null,
+    judgeAttempts: envelope?.attempts ?? [],
+    deterministicChecks: envelope?.deterministicChecks ?? [],
     overallScore: row.overallScore,
     confidence: row.confidence,
     latencyMs: row.latencyMs,
+    candidateLatencyMs: row.candidateLatencyMs,
     inputTokens: row.inputTokens,
     outputTokens: row.outputTokens,
     costUsd: row.costUsd,
+    candidateCostUsd: row.candidateCostUsd,
     failureReason: row.failureReason,
   };
 }

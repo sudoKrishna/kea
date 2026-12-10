@@ -12,6 +12,17 @@ export {
   listGoldenCases,
 } from "./golden-cases.js";
 export {
+  createEvaluator,
+  listEnabledEvaluators,
+  listEvaluatorProposals,
+  listEvaluators,
+  setEvaluatorEnabled,
+  reviewEvaluatorProposal,
+  updateEvaluator,
+} from "./evaluators.js";
+export { getReviewCalibration, saveHumanReview } from "./human-reviews.js";
+export { listAutopilotPolicies, runAutopilotMaintenance, saveAutopilotPolicy } from "./autopilot.js";
+export {
   ingestTrafficEvents,
   listDatasetCandidates,
   reviewDatasetCandidate,

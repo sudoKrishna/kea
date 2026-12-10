@@ -15,8 +15,39 @@ model GoldenCase {
   tagsJson       String   @default("[]") @map("tags_json")
   createdAt      DateTime @map("created_at")
   sourceCandidate DatasetCandidate?
+  evaluatorProposal EvaluatorProposal?
 
   @@map("golden_cases")
+}
+
+model EvaluatorDefinition {
+  id          String   @id
+  name        String
+  description String
+  version     Int      @default(1)
+  rulesJson   String   @map("rules_json")
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @map("created_at")
+  updatedAt   DateTime @map("updated_at")
+  sourceProposalId String? @unique @map("source_proposal_id")
+
+  @@index([enabled, updatedAt(sort: Desc)], map: "evaluators_enabled_updated_at_idx")
+  @@map("evaluators")
+}
+
+model EvaluatorProposal {
+  id          String   @id
+  goldenCaseId String  @unique @map("golden_case_id")
+  name        String
+  description String
+  rulesJson   String   @map("rules_json")
+  status      String   @default("pending")
+  createdAt   DateTime @map("created_at")
+  reviewedAt  DateTime? @map("reviewed_at")
+  goldenCase  GoldenCase @relation(fields: [goldenCaseId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt(sort: Desc)], map: "evaluator_proposals_status_created_at_idx")
+  @@map("evaluator_proposals")
 }
 
 model TrafficEvent {
@@ -32,6 +63,7 @@ model TrafficEvent {
   candidate         DatasetCandidate?
 
   @@index([createdAt(sort: Desc)], map: "traffic_events_created_at_idx")
+  @@index([source, createdAt(sort: Desc)], map: "traffic_events_source_created_at_idx")
   @@map("traffic_events")
 }
 
@@ -48,6 +80,7 @@ model DatasetCandidate {
   goldenCase      GoldenCase?   @relation(fields: [goldenCaseId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt(sort: Desc)], map: "dataset_candidates_status_created_at_idx")
+  @@index([createdAt], map: "dataset_candidates_created_at_idx")
   @@map("dataset_candidates")
 }
 
@@ -66,10 +99,13 @@ model EvaluationRun {
   overallScore     Float?   @map("overall_score")
   confidence       Float?
   latencyMs        Int?     @map("latency_ms")
+  candidateLatencyMs Int?   @map("candidate_latency_ms")
   inputTokens      Int?     @map("input_tokens")
   outputTokens     Int?     @map("output_tokens")
   costUsd          Float?   @map("cost_usd")
+  candidateCostUsd Float?   @map("candidate_cost_usd")
   failureReason    String?  @map("failure_reason")
+  humanReviews     HumanReview[]
 
   @@index([createdAt(sort: Desc)], map: "evaluation_runs_created_at_idx")
   @@index([goldenCaseId, modelVersion, createdAt(sort: Desc)], map: "evaluation_runs_golden_version_idx")
@@ -82,6 +118,8 @@ model RegressionRun {
   baselineVersion     String   @map("baseline_version")
   candidateVersion    String   @map("candidate_version")
   scoreDropThreshold  Float    @map("score_drop_threshold")
+  maxCostIncreasePercent Float? @map("max_cost_increase_percent")
+  maxLatencyIncreasePercent Float? @map("max_latency_increase_percent")
   status              String
   comparedCases       Int      @map("compared_cases")
   uncoveredCases      Int      @map("uncovered_cases")
@@ -89,6 +127,10 @@ model RegressionRun {
   baselineAverage     Float?   @map("baseline_average")
   candidateAverage    Float?   @map("candidate_average")
   averageDelta        Float?   @map("average_delta")
+  baselineAvgLatencyMs Int?    @map("baseline_avg_latency_ms")
+  candidateAvgLatencyMs Int?   @map("candidate_avg_latency_ms")
+  baselineAvgCostUsd  Float?   @map("baseline_avg_cost_usd")
+  candidateAvgCostUsd Float?   @map("candidate_avg_cost_usd")
   comparisons         RegressionComparison[]
 
   @@map("regression_runs")
@@ -104,8 +146,43 @@ model RegressionComparison {
   candidateScore        Float    @map("candidate_score")
   scoreDelta            Float    @map("score_delta")
   regressed             Boolean
+  qualityRegressed      Boolean  @default(false) @map("quality_regressed")
+  costRegressed         Boolean  @default(false) @map("cost_regressed")
+  latencyRegressed      Boolean  @default(false) @map("latency_regressed")
+  baselineLatencyMs     Int?    @map("baseline_latency_ms")
+  candidateLatencyMs    Int?    @map("candidate_latency_ms")
+  baselineCostUsd       Float?  @map("baseline_cost_usd")
+  candidateCostUsd      Float?  @map("candidate_cost_usd")
   regression            RegressionRun @relation(fields: [regressionId], references: [id], onDelete: Cascade)
 
   @@id([regressionId, goldenCaseId])
   @@map("regression_comparisons")
+}
+
+model HumanReview {
+  id              String        @id
+  evaluationRunId String        @map("evaluation_run_id")
+  reviewerId      String        @map("reviewer_id")
+  overallScore    Float         @map("overall_score")
+  dimensionScoresJson String    @map("dimension_scores_json")
+  notes           String?
+  createdAt       DateTime      @map("created_at")
+  evaluationRun   EvaluationRun @relation(fields: [evaluationRunId], references: [id], onDelete: Cascade)
+
+  @@unique([evaluationRunId, reviewerId])
+  @@index([createdAt(sort: Desc)], map: "human_reviews_created_at_idx")
+  @@map("human_reviews")
+}
+
+model AutopilotPolicy {
+  id             String   @id
+  source         String   @unique
+  enabled        Boolean  @default(true)
+  sampleRate     Float    @default(1) @map("sample_rate")
+  retentionDays  Int      @default(90) @map("retention_days")
+  dailyCandidateLimit Int @default(500) @map("daily_candidate_limit")
+  redactPii      Boolean  @default(true) @map("redact_pii")
+  updatedAt      DateTime @map("updated_at")
+
+  @@map("autopilot_policies")
 }

@@ -1,0 +1,31 @@
+name: Kea autopilot maintenance
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: kea-autopilot-maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Apply retention policies and summarize queue
+        env:
+          KEA_API_URL: ${{ secrets.KEA_API_URL }}
+          KEA_REVIEW_KEY: ${{ secrets.DATASET_REVIEW_API_KEY }}
+        run: |
+          if [ -z "$KEA_API_URL" ] || [ -z "$KEA_REVIEW_KEY" ]; then
+            echo "Set KEA_API_URL and DATASET_REVIEW_API_KEY repository secrets to enable scheduled maintenance."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error \
+            -X POST "${KEA_API_URL%/}/api/v1/autopilot/run" \
+            -H "x-kea-review-key: ${KEA_REVIEW_KEY}" \
+            -H "content-type: application/json" \
+            -d '{}'

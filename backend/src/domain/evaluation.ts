@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DeterministicCheck } from "./evaluator.js";
 
 export const judgeProviderSchema = z.enum(["deepseek", "groq", "cerebras", "cohere"]);
 export type JudgeProvider = z.infer<typeof judgeProviderSchema>;
@@ -60,11 +61,14 @@ export type EvaluationRun = {
   input: EvaluationInput;
   result: JudgeResult | null;
   judgeAttempts: JudgeAttempt[];
+  deterministicChecks: DeterministicCheck[];
   overallScore: number | null;
   confidence: number | null;
   latencyMs: number | null;
+  candidateLatencyMs: number | null;
   inputTokens: number | null;
   outputTokens: number | null;
   costUsd: number | null;
+  candidateCostUsd: number | null;
   failureReason: string | null;
 };

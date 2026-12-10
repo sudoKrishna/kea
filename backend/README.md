@@ -32,7 +32,11 @@ Kea averages the successful judges' scores and confidence by weight for each dim
 - POST /api/v1/traffic/events (requires `x-kea-ingest-key`)
 - GET /api/v1/dataset-candidates?status=pending (requires `x-kea-review-key`)
 - POST /api/v1/dataset-candidates/:id/review (requires `x-kea-review-key`)
+- GET/POST /api/v1/evaluators and POST /api/v1/evaluators/suggest
+- POST /api/v1/evaluations/:id/reviews and GET /api/v1/reviews/calibration
+- POST /api/v1/autopilot/policies, GET /api/v1/autopilot/policies, and POST /api/v1/autopilot/run
 - POST /api/v1/evaluations with prompt and candidateResponse, or goldenCaseId, candidateResponse, and modelVersion
+- Evaluations can include candidateLatencyMs and candidateCostUsd to make version experiments compare the model's own serving metrics
 - GET /api/v1/evaluations?limit=25&offset=0
 - GET /api/v1/evaluations/:id
 - POST /api/v1/regressions with baselineVersion, candidateVersion, and optional scoreDropThreshold

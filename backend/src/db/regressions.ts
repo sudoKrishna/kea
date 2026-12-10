@@ -30,6 +30,11 @@ export async function createRegressionRun(
       const baselineScore = baseline.overallScore ?? 0;
       const candidateScore = candidate.overallScore ?? 0;
       const scoreDelta = candidateScore - baselineScore;
+      const qualityRegressed = input.scoreDropThreshold === 0
+        ? scoreDelta < 0
+        : scoreDelta <= -input.scoreDropThreshold;
+      const costRegressed = input.maxCostIncreasePercent !== undefined && exceedsIncrease(baseline.candidateCostUsd, candidate.candidateCostUsd, input.maxCostIncreasePercent);
+      const latencyRegressed = input.maxLatencyIncreasePercent !== undefined && exceedsIncrease(baseline.candidateLatencyMs, candidate.candidateLatencyMs, input.maxLatencyIncreasePercent);
 
       return {
         goldenCaseId,
@@ -39,10 +44,14 @@ export async function createRegressionRun(
         baselineScore,
         candidateScore,
         scoreDelta,
-        regressed:
-          input.scoreDropThreshold === 0
-            ? scoreDelta < 0
-            : scoreDelta <= -input.scoreDropThreshold,
+        regressed: qualityRegressed || costRegressed || latencyRegressed,
+        qualityRegressed,
+        costRegressed,
+        latencyRegressed,
+        baselineLatencyMs: baseline.candidateLatencyMs,
+        candidateLatencyMs: candidate.candidateLatencyMs,
+        baselineCostUsd: baseline.candidateCostUsd,
+        candidateCostUsd: candidate.candidateCostUsd,
       };
     },
   );
@@ -54,8 +63,16 @@ export async function createRegressionRun(
     comparisons.map((item) => item.candidateScore),
   );
   const regressionCount = comparisons.filter((item) => item.regressed).length;
+  const latencyPairs = comparisons.filter((item) => item.baselineLatencyMs !== null && item.candidateLatencyMs !== null);
+  const costPairs = comparisons.filter((item) => item.baselineCostUsd !== null && item.candidateCostUsd !== null);
+  const baselineAvgLatencyMs = average(latencyPairs.map((item) => item.baselineLatencyMs!));
+  const candidateAvgLatencyMs = average(latencyPairs.map((item) => item.candidateLatencyMs!));
+  const baselineAvgCostUsd = average(costPairs.map((item) => item.baselineCostUsd!));
+  const candidateAvgCostUsd = average(costPairs.map((item) => item.candidateCostUsd!));
+  const metricsIncomplete = (input.maxLatencyIncreasePercent !== undefined && latencyPairs.length < comparisons.length)
+    || (input.maxCostIncreasePercent !== undefined && costPairs.length < comparisons.length);
   const status: RegressionStatus =
-    comparisons.length === 0
+    comparisons.length === 0 || metricsIncomplete
       ? "incomplete"
       : regressionCount > 0
         ? "regressed"
@@ -67,6 +84,8 @@ export async function createRegressionRun(
     baselineVersion: input.baselineVersion,
     candidateVersion: input.candidateVersion,
     scoreDropThreshold: input.scoreDropThreshold,
+    maxCostIncreasePercent: input.maxCostIncreasePercent ?? null,
+    maxLatencyIncreasePercent: input.maxLatencyIncreasePercent ?? null,
     status,
     comparedCases: comparisons.length,
     uncoveredCases: Math.max(0, goldenCases.length - comparisons.length),
@@ -77,6 +96,10 @@ export async function createRegressionRun(
       baselineAverage === null || candidateAverage === null
         ? null
         : candidateAverage - baselineAverage,
+    baselineAvgLatencyMs,
+    candidateAvgLatencyMs,
+    baselineAvgCostUsd,
+    candidateAvgCostUsd,
     comparisons,
   };
 
@@ -87,6 +110,8 @@ export async function createRegressionRun(
       baselineVersion: result.baselineVersion,
       candidateVersion: result.candidateVersion,
       scoreDropThreshold: result.scoreDropThreshold,
+      maxCostIncreasePercent: result.maxCostIncreasePercent,
+      maxLatencyIncreasePercent: result.maxLatencyIncreasePercent,
       status: result.status,
       comparedCases: result.comparedCases,
       uncoveredCases: result.uncoveredCases,
@@ -94,6 +119,10 @@ export async function createRegressionRun(
       baselineAverage: result.baselineAverage,
       candidateAverage: result.candidateAverage,
       averageDelta: result.averageDelta,
+      baselineAvgLatencyMs: result.baselineAvgLatencyMs,
+      candidateAvgLatencyMs: result.candidateAvgLatencyMs,
+      baselineAvgCostUsd: result.baselineAvgCostUsd,
+      candidateAvgCostUsd: result.candidateAvgCostUsd,
       comparisons: {
         create: comparisons.map((item) => ({
           goldenCaseId: item.goldenCaseId,
@@ -104,6 +133,13 @@ export async function createRegressionRun(
           candidateScore: item.candidateScore,
           scoreDelta: item.scoreDelta,
           regressed: item.regressed,
+          qualityRegressed: item.qualityRegressed,
+          costRegressed: item.costRegressed,
+          latencyRegressed: item.latencyRegressed,
+          baselineLatencyMs: item.baselineLatencyMs,
+          candidateLatencyMs: item.candidateLatencyMs,
+          baselineCostUsd: item.baselineCostUsd,
+          candidateCostUsd: item.candidateCostUsd,
         })),
       },
     },
@@ -145,6 +181,13 @@ export async function getRegressionRunById(
       candidateScore: item.candidateScore,
       scoreDelta: item.scoreDelta,
       regressed: item.regressed,
+      qualityRegressed: item.qualityRegressed,
+      costRegressed: item.costRegressed,
+      latencyRegressed: item.latencyRegressed,
+      baselineLatencyMs: item.baselineLatencyMs,
+      candidateLatencyMs: item.candidateLatencyMs,
+      baselineCostUsd: item.baselineCostUsd,
+      candidateCostUsd: item.candidateCostUsd,
     })),
   };
 }
@@ -180,6 +223,8 @@ function toRegressionRun(row: {
   baselineVersion: string;
   candidateVersion: string;
   scoreDropThreshold: number;
+  maxCostIncreasePercent: number | null;
+  maxLatencyIncreasePercent: number | null;
   status: string;
   comparedCases: number;
   uncoveredCases: number;
@@ -187,6 +232,10 @@ function toRegressionRun(row: {
   baselineAverage: number | null;
   candidateAverage: number | null;
   averageDelta: number | null;
+  baselineAvgLatencyMs: number | null;
+  candidateAvgLatencyMs: number | null;
+  baselineAvgCostUsd: number | null;
+  candidateAvgCostUsd: number | null;
 }): RegressionRun {
   return {
     id: row.id,
@@ -194,6 +243,8 @@ function toRegressionRun(row: {
     baselineVersion: row.baselineVersion,
     candidateVersion: row.candidateVersion,
     scoreDropThreshold: row.scoreDropThreshold,
+    maxCostIncreasePercent: row.maxCostIncreasePercent,
+    maxLatencyIncreasePercent: row.maxLatencyIncreasePercent,
     status: row.status as RegressionStatus,
     comparedCases: row.comparedCases,
     uncoveredCases: row.uncoveredCases,
@@ -201,6 +252,10 @@ function toRegressionRun(row: {
     baselineAverage: row.baselineAverage,
     candidateAverage: row.candidateAverage,
     averageDelta: row.averageDelta,
+    baselineAvgLatencyMs: row.baselineAvgLatencyMs,
+    candidateAvgLatencyMs: row.candidateAvgLatencyMs,
+    baselineAvgCostUsd: row.baselineAvgCostUsd,
+    candidateAvgCostUsd: row.candidateAvgCostUsd,
   };
 }
 
@@ -208,4 +263,10 @@ function average(values: number[]): number | null {
   return values.length === 0
     ? null
     : values.reduce((total, value) => total + value, 0) / values.length;
+}
+
+function exceedsIncrease(baseline: number | null, candidate: number | null, thresholdPercent: number): boolean {
+  if (baseline === null || candidate === null) return false;
+  if (baseline <= 0) return candidate > baseline;
+  return ((candidate - baseline) / baseline) * 100 > thresholdPercent;
 }

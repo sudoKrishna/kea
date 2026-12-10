@@ -1,19 +1,35 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ReviewCandidateInput, TrafficEventInput } from "../domain/traffic-event.js";
+import { suggestEvaluator } from "../domain/evaluator.js";
 import { prisma } from "./client.js";
 
 export async function ingestTrafficEvents(events: TrafficEventInput[]) {
   const accepted: string[] = [];
   const duplicates: string[] = [];
+  let sampledOut = 0;
+  let limitReached = 0;
 
-  for (const event of events) {
+  for (const original of events) {
+    const policy = await prisma.autopilotPolicy.findUnique({ where: { source: original.source } });
+    if (policy?.enabled === false) { sampledOut += 1; continue; }
+    let event = policy?.redactPii ? redactTraffic(original) : original;
     const fingerprint = createHash("sha256")
       .update(JSON.stringify([event.source, event.prompt, event.response]))
       .digest("hex");
+    if (policy && policy.sampleRate < 1) {
+      const bucket = Number.parseInt(fingerprint.slice(0, 8), 16) / 0xffffffff;
+      if (bucket >= policy.sampleRate) { sampledOut += 1; continue; }
+    }
     const existing = await prisma.trafficEvent.findUnique({ where: { fingerprint }, select: { id: true } });
     if (existing) {
       duplicates.push(existing.id);
       continue;
+    }
+    if (policy) {
+      const startOfDay = new Date();
+      startOfDay.setUTCHours(0, 0, 0, 0);
+      const count = await prisma.datasetCandidate.count({ where: { createdAt: { gte: startOfDay }, trafficEvent: { source: event.source } } });
+      if (count >= policy.dailyCandidateLimit) { limitReached += 1; continue; }
     }
 
     const id = randomUUID();
@@ -43,7 +59,20 @@ export async function ingestTrafficEvents(events: TrafficEventInput[]) {
     }
   }
 
-  return { accepted, duplicates };
+  return { accepted, duplicates, sampledOut, limitReached };
+}
+
+function redactTraffic(event: TrafficEventInput): TrafficEventInput {
+  const redact = (value: string) => value
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[REDACTED_EMAIL]")
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, "[REDACTED_PHONE]");
+  const scrub = (value: unknown): unknown => {
+    if (typeof value === "string") return redact(value);
+    if (Array.isArray(value)) return value.map(scrub);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, scrub(item)]));
+    return value;
+  };
+  return { ...event, prompt: redact(event.prompt), response: redact(event.response), metadata: scrub(event.metadata) as Record<string, unknown> };
 }
 
 export async function listDatasetCandidates(status: string, limit: number, offset: number) {
@@ -89,8 +118,11 @@ export async function reviewDatasetCandidate(id: string, input: ReviewCandidateI
     if (updated.count !== 1) return { conflict: true as const };
 
     let goldenCaseId: string | null = null;
+    let evaluatorProposalId: string | null = null;
     if (input.decision === "approve") {
       goldenCaseId = randomUUID();
+      evaluatorProposalId = randomUUID();
+      const evaluatorDraft = suggestEvaluator(candidate.trafficEvent.prompt, input.referenceAnswer!);
       await tx.goldenCase.create({ data: {
         id: goldenCaseId,
         name: `${candidate.trafficEvent.source}: ${candidate.trafficEvent.prompt.slice(0, 72)}`,
@@ -100,7 +132,11 @@ export async function reviewDatasetCandidate(id: string, input: ReviewCandidateI
         createdAt: new Date(),
       } });
       await tx.datasetCandidate.update({ where: { id }, data: { goldenCaseId } });
+      await tx.evaluatorProposal.create({ data: {
+        id: evaluatorProposalId, goldenCaseId, name: evaluatorDraft.name, description: evaluatorDraft.description,
+        rulesJson: JSON.stringify(evaluatorDraft.rules), status: "pending", createdAt: new Date(),
+      } });
     }
-    return { conflict: false as const, status: input.decision === "approve" ? "approved" : "rejected", goldenCaseId };
+    return { conflict: false as const, status: input.decision === "approve" ? "approved" : "rejected", goldenCaseId, evaluatorProposalId };
   });
 }
