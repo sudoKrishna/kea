@@ -2,6 +2,8 @@
 
 Kea is an LLM evaluation workspace with a TypeScript/Express API, a Next.js dashboard, and a PostgreSQL database accessed through Prisma ORM.
 
+The evaluation platform includes traffic-to-golden-case review, LLM judges plus deterministic evaluators, human/judge calibration, model-version quality/cost/latency comparisons, a Node SDK, CLI, stdio MCP server, and per-source autopilot policies. See the [platform architecture guide](docs/platform-architecture.md) for endpoint details and production boundaries.
+
 ## Requirements
 
 - Bun
@@ -24,6 +26,8 @@ Set your judge credentials and PostgreSQL connection URL in `backend/.env`. For 
 JUDGE_PROVIDER=groq
 GROQ_API_KEY=your_groq_api_key
 DATABASE_URL=postgresql://kea:kea@127.0.0.1:5433/kea
+TRAFFIC_INGEST_API_KEY=<random-secret>
+DATASET_REVIEW_API_KEY=<different-random-secret>
 ```
 
 See the [backend README](backend/README.md) for judge models and pricing settings.
@@ -55,6 +59,8 @@ bun run --filter web dev
 - Puzzle Lab: http://localhost:3000/puzzle
 - Locomotion Lab: http://localhost:3000/locomotion
 - API health: http://localhost:8000/health
+- Dataset review: http://localhost:3000/datasets
+- Evaluator and autopilot controls: http://localhost:3000/control/evaluators
 
 Puzzle Lab streams a live room over WebSockets. Select **Start run** to let DeepSeek, Groq, Cerebras, and Cohere play automatically. Configure all four provider keys to complete the room. The room and its round log last as long as the browser connection. If you serve the dashboard from a custom origin, set `WEB_ORIGIN` to that exact origin in `backend/.env`.
 
@@ -98,8 +104,10 @@ Create an evaluation:
 ```sh
 curl -X POST http://localhost:8000/api/v1/evaluations \
   -H 'Content-Type: application/json' \
-  -d '{"prompt":"What is 2 + 2?","candidateResponse":"4","referenceAnswer":"4"}'
+  -d '{"prompt":"What is 2 + 2?","candidateResponse":"4","referenceAnswer":"4","modelVersion":"prompt-v1","candidateLatencyMs":420,"candidateCostUsd":0.0002}'
 ```
+
+`candidateLatencyMs` and `candidateCostUsd` are optional metrics from the model-serving application. Kea keeps them separate from the judge's own call latency and cost, and uses the candidate metrics in version experiments.
 
 Compare versions on the golden dataset:
 

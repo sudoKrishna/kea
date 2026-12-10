@@ -30,6 +30,8 @@ const configSchema = z.object({
   COHERE_INPUT_USD_PER_MILLION: optionalNumber,
   COHERE_OUTPUT_USD_PER_MILLION: optionalNumber,
   WEB_ORIGIN: z.string().default("http://localhost:3000"),
+  TRAFFIC_INGEST_API_KEY: z.string().min(16).optional(),
+  DATASET_REVIEW_API_KEY: z.string().min(16).optional(),
 });
 
 const parsed = configSchema.safeParse(process.env);
@@ -61,4 +63,6 @@ export const config = {
   cohereInputUsdPerMillion: parsed.data.COHERE_INPUT_USD_PER_MILLION,
   cohereOutputUsdPerMillion: parsed.data.COHERE_OUTPUT_USD_PER_MILLION,
   webOrigin: parsed.data.WEB_ORIGIN,
+  trafficIngestApiKey: parsed.data.TRAFFIC_INGEST_API_KEY,
+  datasetReviewApiKey: parsed.data.DATASET_REVIEW_API_KEY,
 };

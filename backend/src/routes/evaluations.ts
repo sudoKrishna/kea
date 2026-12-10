@@ -14,6 +14,7 @@ import { evaluationInputSchema, judgeProviderSchema } from "../domain/evaluation
 import type { EvaluationInput, JudgeProvider } from "../domain/evaluation.js";
 import { estimateJudgeCost, evaluatePanel } from "../judges/evaluate-panel.js";
 import { isJudgeNotConfiguredError, type Judge } from "../judges/judge.js";
+import { runDeterministicEvaluators } from "../evaluators/deterministic.js";
 
 const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -30,6 +31,8 @@ const evaluationRequestSchema = z
     judgeWeights: z.partialRecord(judgeProviderSchema, z.number().min(0.001).max(1000)).optional(),
     judgeProvider: judgeProviderSchema.optional(),
     modelVersion: z.string().trim().min(1).max(120).optional(),
+    candidateLatencyMs: z.number().int().min(0).max(3_600_000).optional(),
+    candidateCostUsd: z.number().min(0).max(1_000_000).optional(),
   })
   .superRefine((value, context) => {
     if (value.judgeMode ? value.judgeProvider : value.judgeWeights) {
@@ -109,6 +112,8 @@ export function registerEvaluationRoutes(app: Express, judges: Record<JudgeProvi
         referenceAnswer: goldenCase?.referenceAnswer ?? body.referenceAnswer,
         goldenCaseId: body.goldenCaseId,
         modelVersion: body.modelVersion,
+        candidateLatencyMs: body.candidateLatencyMs,
+        candidateCostUsd: body.candidateCostUsd,
       });
 
       const id = randomUUID();
@@ -132,7 +137,8 @@ export function registerEvaluationRoutes(app: Express, judges: Record<JudgeProvi
               .json({ error: "All panel judges failed.", evaluationId: id });
             return;
           }
-          await completeEvaluationRun(id, evaluation.result, { ...evaluation, latencyMs }, attempts);
+          const deterministicChecks = await runDeterministicEvaluators(input);
+          await completeEvaluationRun(id, evaluation.result, { ...evaluation, latencyMs }, attempts, deterministicChecks);
           response.status(201).json(await getEvaluationById(id));
           return;
         }
@@ -141,12 +147,13 @@ export function registerEvaluationRoutes(app: Express, judges: Record<JudgeProvi
         const latencyMs = Math.round(performance.now() - startedAt);
         const costUsd = estimateJudgeCost(judge, judged);
 
+        const deterministicChecks = await runDeterministicEvaluators(input);
         await completeEvaluationRun(id, judged.result, {
           latencyMs,
           inputTokens: judged.inputTokens,
           outputTokens: judged.outputTokens,
           costUsd,
-        });
+        }, undefined, deterministicChecks);
         response.status(201).json(await getEvaluationById(id));
       } catch (error) {
         const latencyMs = Math.round(performance.now() - startedAt);
