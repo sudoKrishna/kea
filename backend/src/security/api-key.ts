@@ -1,3 +1,4 @@
+import { workspaceAccess } from "./workspace-access.js";
 import type { Request, Response } from "express";
 import { config } from "../config.js";
 import { checkApiKey, type ApiKeyKind } from "../db/database.js";
@@ -7,6 +8,12 @@ export async function requireApiKey(
   response: Response,
   kind: ApiKeyKind,
 ): Promise<boolean> {
+  const access = workspaceAccess();
+  if (access) {
+    if (kind === "ingest" ? access.role === "ingest" : access.role === "admin" || access.role === "reviewer" || (access.role === "viewer" && request.method === "GET")) return true;
+    response.status(403).json({ error: "This workspace role cannot perform that action" });
+    return false;
+  }
   const header = kind === "ingest" ? "x-kea-ingest-key" : "x-kea-review-key";
   const environmentKey = kind === "ingest"
     ? config.trafficIngestApiKey

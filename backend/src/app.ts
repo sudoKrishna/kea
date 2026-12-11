@@ -1,4 +1,5 @@
 import cors from "cors";
+import { requireWorkspaceAccess, workspaceAccess } from "./security/workspace-access.js";
 import express from "express";
 import { config } from "./config.js";
 import { createJudges } from "./judges/providers.js";
@@ -17,9 +18,18 @@ import { registerSettingsRoutes } from "./routes/settings.js";
 export function createApp(judges = createJudges()) {
   const app = express();
   app.use(cors({ origin: config.webOrigin }));
+  app.use("/api/v1", requireWorkspaceAccess);
   app.use(express.json({ limit: "1mb" }));
   app.get("/health", (_request, response) => {
     response.json({ status: "ok" });
+  });
+  app.get("/api/v1/workspace/session", (_request, response) => {
+    const access = workspaceAccess();
+    response.set("Cache-Control", "no-store").json(access ? {
+      workspaceId: access.workspace_id,
+      role: access.role,
+      subject: access.sub,
+    } : { mode: "local" });
   });
   registerBenchmarkRoutes(app, judges);
   registerAutopilotRoutes(app);

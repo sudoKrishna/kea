@@ -39,6 +39,18 @@ export async function getGoldenCaseById(
   return row ? toGoldenCase(row) : undefined;
 }
 
+export async function updateGoldenCase(id: string, input: Pick<CreateGoldenCase, "name" | "tags">) {
+  const result = await prisma.goldenCase.updateMany({ where: { id }, data: {
+    name: input.name, tagsJson: JSON.stringify(input.tags),
+  } });
+  return result.count === 1;
+}
+
+export async function deleteGoldenCase(id: string) {
+  const result = await prisma.goldenCase.deleteMany({ where: { id } });
+  return result.count === 1;
+}
+
 function toGoldenCase(row: {
   id: string;
   name: string;

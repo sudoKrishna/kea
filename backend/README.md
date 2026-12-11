@@ -79,3 +79,25 @@ Set `TRAFFIC_INGEST_API_KEY` and `DATASET_REVIEW_API_KEY` to separate random sec
 After initial setup, open **Settings → API keys** to generate or rotate both credentials. Kea stores only SHA-256 hashes in PostgreSQL and returns the raw keys to the browser once; the web app keeps them in that browser's local storage and automatically uses the reviewer key on protected workspace pages. Copy the ingestion key to your application server's secret store. Rotating either key pair invalidates the previous keys immediately. On the first rotation, the existing `DATASET_REVIEW_API_KEY` from `backend/.env` authorizes the request; after that, the current reviewer key is required. This starter app is single-workspace and has no user login, so only trusted operators should have the reviewer key.
 
 See [`docs/platform-architecture.md`](../docs/platform-architecture.md) for the full flow, API example, architecture map, six capability areas, and staged implementation plan.
+
+## Public workspace access
+
+Set `KEA_PUBLIC_WORKSPACES` on the backend to enable signed, workspace-scoped access. Keep the value private because it contains database URLs.
+
+```json
+{
+  "issuer": "https://identity.example",
+  "audience": "kea-api",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----",
+  "databases": {
+    "customer-a": "postgresql://user:password@postgres/customer_a",
+    "customer-b": "postgresql://user:password@postgres/customer_b"
+  }
+}
+```
+
+Provision and migrate each workspace database before adding it to this map. Do not reuse a physical database across workspace IDs, including via host aliases. Run migrations separately against each workspace URL with deployment credentials. Keep the runtime database accounts separate and grant them access only to their assigned database. The default `DATABASE_URL` remains the local/deployment default and receives no public request traffic.
+
+A trusted identity service must authenticate individuals, check workspace membership, and issue RS256 access tokens with `iss`, `aud`, `sub`, `workspace_id`, `role`, `iat`, and `exp`. Tokens expire within one hour. Issue a separate token to switch workspaces. The account menu accepts a workspace access token for the current browser tab. The SDK, CLI, and MCP server accept a token in `KEA_ACCESS_TOKEN`. For ingestion, issue role `ingest`, which can only submit traffic. Viewers can read, reviewers can read and modify, and admins can also permanently delete editable records. Legacy workspace keys are unavailable in this mode.
+
+Before public deployment, connect your sign-in and membership management to the token issuer, configure HTTPS and abuse limits at your gateway, and verify migrations and credentials for every customer database. The puzzle socket is disabled in public mode until it supports workspace-aware authentication.

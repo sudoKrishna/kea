@@ -55,3 +55,8 @@ export async function setEvaluatorEnabled(id: string, enabled: boolean) {
 function toEvaluator(row: { id: string; name: string; description: string; version: number; rulesJson: string; enabled: boolean; createdAt: Date; updatedAt: Date; }): EvaluatorDefinition {
   return { id: row.id, name: row.name, description: row.description, version: row.version, rules: JSON.parse(row.rulesJson) as EvaluatorDefinition["rules"], enabled: row.enabled, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
 }
+
+export async function deleteEvaluator(id: string) {
+  const result = await prisma.evaluatorDefinition.deleteMany({ where: { id } });
+  return result.count === 1;
+}

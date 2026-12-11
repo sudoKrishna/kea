@@ -29,3 +29,8 @@ export async function runAutopilotMaintenance() {
     : 0;
   return { ranAt: new Date().toISOString(), policiesApplied: activePolicies.length, pendingCandidates, deletedEvents };
 }
+
+export async function deleteAutopilotPolicy(id: string) {
+  const result = await prisma.autopilotPolicy.deleteMany({ where: { id } });
+  return result.count === 1;
+}

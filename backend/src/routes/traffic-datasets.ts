@@ -37,7 +37,7 @@ export function registerTrafficDatasetRoutes(app: Express): void {
     response.json({ items: await listDatasetCandidates(query.data.status, query.data.limit, query.data.offset) });
   });
 
-  app.post("/api/v1/dataset-candidates/:id/review", async (request: Request, response: Response): Promise<void> => {
+  app.post("/api/v1/dataset-candidates/:id/review", async (request: Request<{ id: string }>, response: Response): Promise<void> => {
     if (!(await requireApiKey(request, response, "review"))) return;
     const input = reviewCandidateSchema.safeParse(request.body);
     if (!input.success) {

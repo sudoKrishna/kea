@@ -1,3 +1,4 @@
+import { publicWorkspaceMode } from "./security/workspace-access.js";
 import { config } from "./config.js";
 import { disconnectDatabase } from "./db/database.js";
 import { createApp } from "./app.js";
@@ -13,7 +14,7 @@ const server = app.listen(config.port, config.host, () => {
   );
 });
 
-const closePuzzleSocket = attachPuzzleSocket(server, judges);
+const closePuzzleSocket = publicWorkspaceMode ? undefined : attachPuzzleSocket(server, judges);
 
 server.on("error", (error: Error) => {
   console.error("Kea backend failed to start", error.message);
@@ -23,7 +24,7 @@ server.on("error", (error: Error) => {
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
-    closePuzzleSocket();
+    closePuzzleSocket?.();
     server.close((error) => {
       void disconnectDatabase().then(() => {
         if (error) {

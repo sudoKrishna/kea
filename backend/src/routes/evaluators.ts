@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
-import { createEvaluator, getGoldenCaseById, listEvaluators, listEvaluatorProposals, reviewEvaluatorProposal, setEvaluatorEnabled, updateEvaluator } from "../db/database.js";
+import { deleteEvaluator, createEvaluator, getGoldenCaseById, listEvaluators, listEvaluatorProposals, reviewEvaluatorProposal, setEvaluatorEnabled, updateEvaluator } from "../db/database.js";
 import { evaluatorSchema, suggestEvaluator } from "../domain/evaluator.js";
 import { requireApiKey } from "../security/api-key.js";
 
@@ -61,4 +61,17 @@ export function registerEvaluatorRoutes(app: Express): void {
     if (!evaluator) { response.status(404).json({ error: "Evaluator not found" }); return; }
     response.json(evaluator);
   });
+  app.delete("/api/v1/evaluators/:id", async (request: Request<{ id: string }>, response: Response): Promise<void> => {
+    if (!(await requireApiKey(request, response, "review"))) return;
+    if (request.body?.confirm !== request.params.id) {
+      response.status(400).json({ error: "Confirm deletion with the record ID" });
+      return;
+    }
+    if (!(await deleteEvaluator(request.params.id))) {
+      response.status(404).json({ error: "Record not found" });
+      return;
+    }
+    response.json({ deleted: true });
+  });
+
 }

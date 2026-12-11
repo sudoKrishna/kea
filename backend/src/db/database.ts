@@ -8,11 +8,14 @@ export {
 } from "./evaluations.js";
 export {
   createGoldenCase,
+  updateGoldenCase,
+  deleteGoldenCase,
   getGoldenCaseById,
   listGoldenCases,
 } from "./golden-cases.js";
 export {
   createEvaluator,
+  deleteEvaluator,
   listEnabledEvaluators,
   listEvaluatorProposals,
   listEvaluators,
@@ -21,7 +24,7 @@ export {
   updateEvaluator,
 } from "./evaluators.js";
 export { getReviewCalibration, saveHumanReview } from "./human-reviews.js";
-export { listAutopilotPolicies, runAutopilotMaintenance, saveAutopilotPolicy } from "./autopilot.js";
+export { deleteAutopilotPolicy, listAutopilotPolicies, runAutopilotMaintenance, saveAutopilotPolicy } from "./autopilot.js";
 export {
   ingestTrafficEvents,
   listDatasetCandidates,
