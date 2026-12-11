@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { AuroraSky } from "../components/landing/aurora-sky";
 import styles from "./landing.module.css";
@@ -42,15 +42,19 @@ export default function Home() {
       <main>
         <section className={styles.hero} aria-labelledby="landing-title">
           <div className={styles.copy}>
-            <h1 id="landing-title">
-              One question.
-              <br />
-              Four perspectives.
-            </h1>
-            <p>
-              Ask four AI models the same question and see how their answers and
-              scores compare.
-            </p>
+            <h1 id="landing-title">Shipping today</h1>
+            <form className={styles.prompt} action="/benchmark">
+              <label className="sr-only" htmlFor="landing-prompt">Benchmark prompt</label>
+              <input
+                id="landing-prompt"
+                name="prompt"
+                placeholder="Ask a question to compare models"
+                required
+              />
+              <button type="submit" className={styles.promptButton} aria-label="Continue to benchmark">
+                <ArrowRight size={19} aria-hidden />
+              </button>
+            </form>
             <div className={styles.actions}>
               <Link href="/workspace" className={styles.cta}>
                 Start benchmarking <ArrowUpRight size={18} aria-hidden />

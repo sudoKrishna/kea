@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { WorkspacePageShell } from "../../components/dashboard/workspace-page-shell";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import styles from "./puzzle.module.css";
 
@@ -105,20 +105,15 @@ export default function PuzzlePage() {
   }
 
   return (
-    <main className={styles.shell}>
-      <header className={styles.header}>
-        <Link href="/" className={styles.brand}><span aria-hidden="true">K</span> Kea</Link>
-        <nav aria-label="Workspace"><Link href="/workspace">Evaluations</Link><Link href="/puzzle" aria-current="page">Puzzle Lab</Link></nav>
-        <div className={styles.connection} data-online={connection === "online"}>
-          <i aria-hidden="true" />{connection === "online" ? "Live socket" : connection === "connecting" ? "Connecting" : "Disconnected"}
-        </div>
-      </header>
-
-      <div className={styles.content}>
+    <WorkspacePageShell
+      title="Puzzle Lab"
+      description="The High Exit places four agents in one room. Start a run to see how they find their way out."
+      active="/puzzle"
+    >
+      <div className={styles.shell}>
         <div className={styles.intro}>
-          <div>
-            <h1>The High Exit</h1>
-            <p>Four agents share one room. Start the run and watch them find a way out.</p>
+          <div className={styles.connection} data-online={connection === "online"}>
+            <i aria-hidden="true" />{connection === "online" ? "Live socket" : connection === "connecting" ? "Connecting" : "Disconnected"}
           </div>
           <div className={styles.controls}>
             {connection === "offline" ? <button className={styles.primary} onClick={reconnect}>Reconnect</button> : <>
@@ -200,7 +195,7 @@ export default function PuzzlePage() {
           </section>
         </div>
       </div>
-    </main>
+    </WorkspacePageShell>
   );
 }
 

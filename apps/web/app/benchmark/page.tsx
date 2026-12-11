@@ -7,6 +7,11 @@ export const metadata: Metadata = {
     "Compare answers and independent judge scores across Kea's models.",
 };
 
-export default function BenchmarkPage() {
-  return <BenchmarkChat />;
+export default function BenchmarkPage({
+  searchParams,
+}: {
+  searchParams: { prompt?: string | string[] };
+}) {
+  const prompt = typeof searchParams.prompt === "string" ? searchParams.prompt : "";
+  return <BenchmarkChat initialPrompt={prompt} />;
 }

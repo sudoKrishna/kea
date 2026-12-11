@@ -1,27 +1,22 @@
 "use client";
 
 import { Menu, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { Button } from "../ui/primitives";
 import type { RefObject } from "react";
-import { cn } from "../../lib/utils";
 
-import { ThemeSwitch } from "./theme-switch";
 import { WorkspaceActions } from "./workspace-actions";
 
 export function Header({
-  loading,
-  onRefresh,
   onMenu,
   menuButton,
 }: {
-  loading: boolean;
   menuButton: RefObject<HTMLButtonElement>;
-  onRefresh: () => void;
   onMenu: () => void;
 }) {
   return (
-    <header className="mb-7">
-      <div className="mb-5 flex items-center gap-2 border-b border-border pb-3">
+    <header>
+      <div className="workspace-header-row flex min-h-16 items-center gap-2 lg:min-h-[76px]">
         <Button
           ref={menuButton}
           onClick={onMenu}
@@ -31,31 +26,32 @@ export function Header({
           <Menu size={19} aria-hidden />
         </Button>
         <p className="text-[10px] font-semibold tracking-[0.12em] text-muted-foreground sm:text-[11px]">
-          EVALUATION WORKSPACE <span className="mx-1">/</span> OVERVIEW
+          KEA WORKSPACE
         </p>
-        <WorkspaceActions />
-      </div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-[2.55rem] sm:leading-tight">
-            Evaluation overview
-          </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Track answer quality and catch regressions before they ship.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <ThemeSwitch />
-          <Button onClick={onRefresh} disabled={loading}>
-            <RefreshCw
-              size={15}
-              aria-hidden
-              className={cn(loading && "motion-safe:animate-spin")}
-            />{" "}
-            Refresh
-          </Button>
+        <div className="ml-auto flex items-center gap-3">
+          <Link href="/benchmark" className="whitespace-nowrap rounded-md px-2 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+            Benchmark chat
+          </Link>
+          <WorkspaceActions />
         </div>
       </div>
     </header>
+  );
+}
+
+export function AnalyticsHeader({ loading, onRefresh }: { loading: boolean; onRefresh: () => void }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 id="workspace-analytics" className="text-xl font-semibold tracking-tight">Evaluation analytics</h2>
+        <p className="mt-1 text-xs text-muted-foreground">Sample evaluation data</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={onRefresh} disabled={loading}>
+          <RefreshCw size={15} aria-hidden className={loading ? "motion-safe:animate-spin" : undefined} />
+          Refresh
+        </Button>
+      </div>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { workspaceFetch } from "../../lib/workspace-session";
 import {
   ArrowLeft,
   ArrowUp,
@@ -30,6 +31,7 @@ import {
 } from "../../lib/benchmark";
 import { cn } from "../../lib/utils";
 import { apiUrl } from "../dashboard/sidebar";
+import { WorkspaceActions } from "../dashboard/workspace-actions";
 import { Dialog, DialogContent } from "../ui/dialog";
 import { Badge, Button, Card } from "../ui/primitives";
 import { AnswerCard } from "./answer-card";
@@ -295,9 +297,9 @@ function ChatHistory({
                   }
                   onClick={() => onSelect(thread.conversationId)}
                   className={cn(
-                    "block min-h-9 w-full truncate rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-muted disabled:opacity-60",
+                    "block min-h-9 w-full truncate rounded-lg border border-solid border-transparent px-2.5 text-left text-sm transition-colors hover:border-[color:var(--blue-border)] hover:bg-primary hover:text-white disabled:opacity-60",
                     thread.conversationId === selected &&
-                      "bg-muted font-medium",
+                      "border-[color:var(--blue-border)] bg-primary font-medium text-white",
                   )}
                   title={thread.prompt}
                 >
@@ -316,12 +318,12 @@ function ChatHistory({
   );
 }
 
-export function BenchmarkChat() {
+export function BenchmarkChat({ initialPrompt = "" }: { initialPrompt?: string }) {
   const [history, setHistory] = useState<StoredTurn[]>([]);
   const [conversation, setConversation] = useState("");
   const [hydrating, setHydrating] = useState(true);
   const [models, setModels] = useState<ModelInfo[]>([]);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialPrompt);
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const activeRequest = useRef<AbortController | null>(null);
@@ -350,7 +352,7 @@ export function BenchmarkChat() {
       .then((previous) => {
         if (controller.signal.aborted) return;
         setHistory(previous);
-        setConversation(previous.at(-1)?.conversationId ?? "");
+        setConversation(initialPrompt ? "" : previous.at(-1)?.conversationId ?? "");
       })
       .catch(() => {
         if (!controller.signal.aborted)
@@ -359,7 +361,7 @@ export function BenchmarkChat() {
       .finally(() => {
         if (!controller.signal.aborted) setHydrating(false);
       });
-    void fetch(`${apiUrl}/api/v1/benchmark/models`, {
+    void workspaceFetch(`${apiUrl}/api/v1/benchmark/models`, {
       signal: controller.signal,
       cache: "no-store",
     })
@@ -374,7 +376,7 @@ export function BenchmarkChat() {
       controller.abort();
       activeRequest.current?.abort();
     };
-  }, []);
+  }, [initialPrompt]);
 
   function selectConversation(id: string) {
     setConversation(id);
@@ -397,7 +399,7 @@ export function BenchmarkChat() {
       latest.current?.scrollIntoView({ block: "end" }),
     );
     try {
-      const response = await fetch(`${apiUrl}/api/v1/benchmark/turns`, {
+      const response = await workspaceFetch(`${apiUrl}/api/v1/benchmark/turns`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt, history: historyFor(turns) }),
@@ -478,7 +480,7 @@ export function BenchmarkChat() {
           aria-labelledby="benchmark-title"
           className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-7"
         >
-          <header className="flex min-h-16 items-center gap-3 border-b border-solid border-border py-2">
+          <header className="flex min-h-16 flex-wrap items-center gap-2 border-b border-solid border-border py-2 lg:min-h-[76px]">
             <Button
               ref={historyButton}
               aria-label="Open conversation history"
@@ -537,6 +539,7 @@ export function BenchmarkChat() {
                 </Card>
               </div>
             </details>
+            <div className="flex"><WorkspaceActions /></div>
           </header>
           <div className="mt-6 flex-1 space-y-7">
             {hydrating ? (

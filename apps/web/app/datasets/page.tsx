@@ -6,6 +6,6 @@ export const metadata: Metadata = {
   description: "Review real application traffic before adding examples to the golden dataset.",
 };
 
-export default function DatasetReviewPage() {
-  return <DatasetReview />;
+export default function DatasetReviewPage({ searchParams }: { searchParams: { mode?: string } }) {
+  return <DatasetReview key={searchParams.mode ?? "live"} sample={searchParams.mode === "sample"} />;
 }

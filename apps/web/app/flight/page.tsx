@@ -1,8 +1,7 @@
 "use client";
 
+import { workspaceFetch } from "../../lib/workspace-session";
 import {
-  ArrowLeft,
-  Bird,
   Flag,
   LoaderCircle,
   Pause,
@@ -11,7 +10,7 @@ import {
   Timer,
   Trophy,
 } from "lucide-react";
-import Link from "next/link";
+import { WorkspacePageShell } from "../../components/dashboard/workspace-page-shell";
 import {
   useCallback,
   useEffect,
@@ -160,7 +159,7 @@ export default function FlightLab() {
     setBusy(true);
     setPlaying(false);
     try {
-      const response = await fetch(`${apiUrl}/api/v1/flight/run`, {
+      const response = await workspaceFetch(`${apiUrl}/api/v1/flight/run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ seed: Number(seed) }),
@@ -206,31 +205,13 @@ export default function FlightLab() {
   }
 
   return (
-    <div className="dashboard-shell min-h-screen bg-background font-[family-name:var(--font-geist-sans)] text-foreground">
-      <header className="border-b border-solid border-border bg-card">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 sm:px-7">
-          <Link
-            href="/workspace"
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <ArrowLeft size={16} aria-hidden /> Workspace
-          </Link>
-          <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Bird size={15} aria-hidden /> Sky Trials
-          </span>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl space-y-5 px-4 pb-10 pt-7 sm:px-7">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-4xl font-semibold tracking-tight">
-              Sky Trials
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Four models set starting strategies. The simulator adjusts each
-              bird’s path after crashes on three shared courses.
-            </p>
-          </div>
+    <WorkspacePageShell
+      title="Sky Trials"
+      description="Four models set starting strategies. The simulator adjusts each bird’s path after crashes on three shared courses."
+      active="/flight"
+    >
+      <div className="space-y-5">
+        <div>
           <form onSubmit={start} className="flex flex-wrap items-end gap-2">
             <label className="text-xs font-medium">
               Course seed
@@ -262,7 +243,7 @@ export default function FlightLab() {
               <Button onClick={() => request.current?.abort()}>Cancel</Button>
             )}
           </form>
-        </header>
+        </div>
         {error && (
           <p
             role="alert"
@@ -571,7 +552,7 @@ export default function FlightLab() {
             ) : null,
           )}
         </Card>
-      </main>
-    </div>
+      </div>
+    </WorkspacePageShell>
   );
 }

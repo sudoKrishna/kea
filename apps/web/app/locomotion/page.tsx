@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { workspaceFetch } from "../../lib/workspace-session";
+import { WorkspacePageShell } from "../../components/dashboard/workspace-page-shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TrainingCharts } from "./training-charts";
 import { Viewport } from "./viewport";
@@ -40,7 +41,7 @@ export default function LocomotionLab() {
     setJudging(true);
     setJudgeError("");
     try {
-      const response = await fetch(`${api}/api/v1/locomotion/review`, {
+      const response = await workspaceFetch(`${api}/api/v1/locomotion/review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
@@ -102,16 +103,13 @@ export default function LocomotionLab() {
   }
 
   return (
-    <main className={`${styles.shell} dashboard-shell`}>
-      <header className={styles.header}>
-        <Link className={styles.brand} href="/"><span aria-hidden="true">K</span> Kea</Link>
-        <nav aria-label="Workspace">
-          <Link href="/workspace">Evaluations</Link><Link href="/puzzle">Puzzle Lab</Link><Link href="/locomotion" aria-current="page">Locomotion</Link>
-        </nav>
-      </header>
-      <div className={styles.main}>
+    <WorkspacePageShell
+      title="Locomotion Lab"
+      description="Train a humanoid with a smooth gait, balance control, and optional hurdle jumps."
+      active="/locomotion"
+    >
+      <div className={styles.shell}>
         <div className={styles.intro}>
-          <div><h1>Locomotion Lab</h1><p>Train a humanoid with a smooth gait, balance control, and optional hurdle jumps.</p></div>
           <div className={styles.controls}>
             <div className={styles.toggle} aria-label="Training goal">
               <button aria-pressed={mode === "walk"} onClick={() => { if (mode !== "walk") reset("walk"); }}>Walk</button>
@@ -201,7 +199,7 @@ export default function LocomotionLab() {
           </div>}
         </section>
       </div>
-    </main>
+    </WorkspacePageShell>
   );
 }
 

@@ -47,10 +47,12 @@ select:focus-visible {
 
 :is(.dashboard-shell, .dashboard-dialog)
   :is(button, a, input, textarea, select):focus-visible {
-  outline-color: var(--accent);
+  outline-color: var(--blue-border);
 }
 
 :root {
+  --action-blue: #004dcc;
+  --blue-border: #3c80f2;
   --graphite-50: #f8f7f4;
   --graphite-100: #ecebe8;
   --graphite-200: #d9d7d4;
@@ -85,6 +87,7 @@ select:focus-visible {
 }
 
 .dark {
+  color-scheme: dark;
   --background: #030303;
   --foreground: #f5f5f5;
   --card: #090909;
@@ -92,10 +95,10 @@ select:focus-visible {
   --border: #272727;
   --muted: #151515;
   --muted-foreground: #9a9a9a;
-  --accent: #f5f5f5;
-  --accent-foreground: #090909;
-  --accent-text: #f5f5f5;
-  --accent-soft: #1b1b1b;
+  --accent: var(--action-blue);
+  --accent-foreground: #ffffff;
+  --accent-text: #ffffff;
+  --accent-soft: #10264a;
   --success-text: #86efac;
   --success-soft: #102a1a;
   --danger-text: #fca5a5;
@@ -149,4 +152,32 @@ select:focus-visible {
   width: 100%;
   height: 100svh;
   pointer-events: none;
+}
+
+.workspace-header-row,
+.workspace-sidebar-brand {
+  position: relative;
+}
+
+.workspace-sidebar-brand::after {
+  position: absolute;
+  inset: auto -1px 0 0;
+  border-bottom: 1px solid #525252;
+  content: "";
+}
+
+.workspace-header-row::after {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 50%;
+  width: 100cqw;
+  transform: translateX(-50%);
+  border-bottom: 1px solid var(--border);
+  content: "";
+}
+
+@media (min-width: 1024px) {
+  .workspace-header-row::after {
+    border-color: #525252;
+  }
 }

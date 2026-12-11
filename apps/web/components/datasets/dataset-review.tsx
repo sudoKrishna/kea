@@ -1,10 +1,13 @@
 "use client";
 
+import { GoldenCaseManager } from "./golden-case-manager";
+import { readWorkspaceToken, workspaceFetch } from "../../lib/workspace-session";
 import { Check, ShieldCheck, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { apiUrl } from "../dashboard/sidebar";
 import { WorkspacePageShell } from "../dashboard/workspace-page-shell";
 import { Button, Card } from "../ui/primitives";
+import { sampleTraffic } from "../../lib/sample-workspace";
 import { readWorkspaceApiKeys, subscribeToWorkspaceApiKeys } from "../../lib/api-keys";
 
 type Candidate = {
@@ -14,27 +17,35 @@ type Candidate = {
   event: { source: string; modelVersion: string | null; prompt: string; response: string; tags: string[] };
 };
 
-export function DatasetReview() {
+export function DatasetReview({ sample = false }: { sample?: boolean }) {
   const [key, setKey] = useState("");
+  const [signedIn, setSignedIn] = useState(false);
+  const hasAccess = !sample && Boolean(key || signedIn);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [sampleCandidates, setSampleCandidates] = useState<Candidate[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState("Enter the reviewer key configured on the API to load pending examples.");
+  const [message, setMessage] = useState("Set up reviewer access in Settings → API keys.");
   const [busy, setBusy] = useState(false);
+  const [reviewRevision, setReviewRevision] = useState(0);
 
   useEffect(() => {
+    if (sample) setSampleCandidates(sampleTraffic().slice(0, 3).map((event) => ({
+      id: event.id, status: "pending", createdAt: event.createdAt, event,
+    })));
+    setSignedIn(Boolean(readWorkspaceToken()));
     const syncKey = () => {
       const keys = readWorkspaceApiKeys();
-      if (keys) setKey(keys.reviewKey);
+      setKey(keys?.reviewKey ?? "");
     };
     syncKey();
     return subscribeToWorkspaceApiKeys(syncKey);
-  }, []);
+  }, [sample]);
 
   const load = useCallback(async () => {
-    if (!key) return;
+    if (!hasAccess) return;
     setBusy(true);
     try {
-      const response = await fetch(`${apiUrl}/api/v1/dataset-candidates?status=pending&limit=50`, {
+      const response = await workspaceFetch(`${apiUrl}/api/v1/dataset-candidates?status=pending&limit=50`, {
         headers: { "x-kea-review-key": key }, cache: "no-store",
       });
       const body = await response.json();
@@ -48,14 +59,20 @@ export function DatasetReview() {
     } finally {
       setBusy(false);
     }
-  }, [key]);
+  }, [key, hasAccess]);
 
-  useEffect(() => { if (key) void load(); }, [key, load]);
+  useEffect(() => { if (hasAccess) void load(); }, [hasAccess, load]);
 
   async function review(candidate: Candidate, decision: "approve" | "reject") {
+    if (sample) {
+      setSampleCandidates((current) => current.filter((item) => item.id !== candidate.id));
+      setMessage(decision === "approve" ? "Sample approved. In live mode, approval creates a golden case." : "Sample rejected. In live mode, rejection keeps it out of the dataset.");
+      return;
+    }
+    if (!hasAccess) return;
     setBusy(true);
     try {
-      const response = await fetch(`${apiUrl}/api/v1/dataset-candidates/${candidate.id}/review`, {
+      const response = await workspaceFetch(`${apiUrl}/api/v1/dataset-candidates/${candidate.id}/review`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-kea-review-key": key },
         body: JSON.stringify({ decision, referenceAnswer: answers[candidate.id], reviewerNote: "Reviewed in Kea dataset queue" }),
@@ -63,6 +80,7 @@ export function DatasetReview() {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Review failed");
       setCandidates((current) => current.filter((item) => item.id !== candidate.id));
+      if (decision === "approve") setReviewRevision((revision) => revision + 1);
       setMessage(decision === "approve" ? `Approved and added as ${body.goldenCaseId}` : "Rejected candidate");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Review failed");
@@ -73,26 +91,25 @@ export function DatasetReview() {
 
   return (
     <WorkspacePageShell
+      sample={sample}
       title="Review traffic examples"
       description="Turn real user interactions into trusted golden cases. Verify the answer, add a reference response, then approve or reject each candidate."
       active="/datasets"
       loading={busy}
-      onRefresh={() => void load()}
+      onRefresh={hasAccess ? () => void load() : undefined}
     >
       <Card className="mb-5 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-3">
           <span className="grid size-9 place-items-center rounded-lg bg-accent text-accent-foreground"><ShieldCheck size={17} aria-hidden /></span>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2"><label htmlFor="review-key" className="block text-sm font-medium">Reviewer key</label><a href="/settings/api-keys" className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Manage keys</a></div>
-            <p className="mt-0.5 text-xs text-muted-foreground">Used to load the protected review queue.</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{sample ? "Sample review queue" : "Protected review queue"}</p>
           </div>
-          <input id="review-key" type="password" value={key} onChange={(event) => setKey(event.target.value)} placeholder="DATASET_REVIEW_API_KEY" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground sm:w-72" />
         </div>
-        <p role="status" className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">{message}</p>
+        <p role="status" className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">{sample && message.startsWith("Set up") ? "Sample data · Try reviewing an example. Your actions stay in this demo." : message}</p>
       </Card>
 
-      <div className="space-y-4">
-        {candidates.map((candidate) => (
+      <div className="mb-7 space-y-4">
+        {(sample ? sampleCandidates : hasAccess ? candidates : []).map((candidate) => (
           <Card key={candidate.id} className="p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4 text-xs text-muted-foreground">
               <div className="flex flex-wrap items-center gap-2">
@@ -120,14 +137,14 @@ export function DatasetReview() {
             </div>
           </Card>
         ))}
-        {!busy && key && candidates.length === 0 && (
+        {!busy && hasAccess && candidates.length === 0 && (
           <Card className="border-dashed p-10 text-center">
             <p className="font-medium">Your review queue is clear</p>
             <p className="mt-1 text-sm text-muted-foreground">New sampled traffic will appear here for review.</p>
           </Card>
         )}
-        {!key && <Card className="border-dashed p-10 text-center"><p className="text-sm text-muted-foreground">Enter a reviewer key to view pending traffic examples.</p></Card>}
       </div>
+      {hasAccess && <GoldenCaseManager reviewKey={key} reviewRevision={reviewRevision} />}
     </WorkspacePageShell>
   );
 }

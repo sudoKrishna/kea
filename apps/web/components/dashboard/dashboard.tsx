@@ -1,45 +1,26 @@
 "use client";
 
+import { workspaceFetch } from "../../lib/workspace-session";
 import { motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   loadMockDashboard,
   type DashboardData,
-  type Evaluation,
   type StatMetric,
 } from "../../lib/mock-data";
 import { Dialog, DialogContent } from "../ui/dialog";
 import { EvaluationCharts } from "./evaluation-charts";
 import { FailureModesList } from "./failure-modes-list";
 import { FlightCharts } from "./flight-charts";
-import { Header } from "./header";
+import { AnalyticsHeader, Header } from "./header";
 import { QualityTrendChart } from "./quality-trend-chart";
 import { RecentEvaluationsTable } from "./recent-evaluations-table";
 import { apiUrl, Sidebar, type Connection } from "./sidebar";
 import { StatCard } from "./stat-card";
-
-const storageKey = "kea.dashboard.mock-evaluations";
-function isQueuedRun(value: unknown): value is Evaluation {
-  if (!value || typeof value !== "object") return false;
-  const row = value as Partial<Evaluation>;
-  return (
-    typeof row.id === "string" &&
-    row.status === "queued" &&
-    typeof row.version === "string" &&
-    typeof row.model === "string" &&
-    typeof row.createdAt === "string" &&
-    Number.isFinite(Date.parse(row.createdAt)) &&
-    row.quality === null &&
-    row.confidence === null &&
-    row.latencyMs === null
-  );
-}
-
-function readQueuedRuns(): Evaluation[] {
-  const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
-  return Array.isArray(value) ? value.filter(isQueuedRun) : [];
-}
+import { LiveOverview } from "./live-overview";
+import { SampleTour } from "./sample-tour";
+import { WorkspaceLauncher } from "./workspace-launcher";
 
 function getMetrics({ evaluations, regression }: DashboardData): StatMetric[] {
   const successes = evaluations.filter((run) => run.status === "succeeded");
@@ -82,9 +63,8 @@ function getMetrics({ evaluations, regression }: DashboardData): StatMetric[] {
   ];
 }
 
-export function Dashboard() {
+export function Dashboard({ sample = false }: { sample?: boolean }) {
   const [data, setData] = useState<DashboardData>();
-  const [queued, setQueued] = useState<Evaluation[]>([]);
   const [loading, setLoading] = useState(true);
   const [active, setActive] = useState("/workspace");
   const [connection, setConnection] = useState<Connection>("checking");
@@ -96,11 +76,6 @@ export function Dashboard() {
     try {
       const mock = await loadMockDashboard();
       setData(mock);
-      try {
-        setQueued(readQueuedRuns());
-      } catch {
-        // Keep this session's runs if browser storage is unavailable.
-      }
       if (notify) toast.success("Dashboard refreshed");
     } catch {
       toast.error("Could not refresh the dashboard");
@@ -112,7 +87,7 @@ export function Dashboard() {
   const checkConnection = useCallback(async (signal?: AbortSignal) => {
     try {
       const timeout = AbortSignal.timeout(3000);
-      const response = await fetch(`${apiUrl}/health`, {
+      const response = await workspaceFetch(`${apiUrl}/health`, {
         cache: "no-store",
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
@@ -131,7 +106,7 @@ export function Dashboard() {
     queueMicrotask(() => {
       if (controller.signal.aborted) return;
       updateLocation();
-      void load();
+      if (sample) void load();
       void checkConnection(controller.signal);
     });
     window.addEventListener("hashchange", updateLocation);
@@ -141,9 +116,9 @@ export function Dashboard() {
       window.removeEventListener("hashchange", updateLocation);
       window.removeEventListener("popstate", updateLocation);
     };
-  }, [load, checkConnection]);
+  }, [load, checkConnection, sample]);
 
-  const evaluations = data && [...queued, ...data.evaluations];
+  const evaluations = data?.evaluations;
   const metrics =
     data && evaluations ? getMetrics({ ...data, evaluations }) : undefined;
 
@@ -155,8 +130,9 @@ export function Dashboard() {
       >
         Skip to content
       </a>
-      <aside className="fixed inset-y-0 left-0 z-10 hidden w-[280px] lg:block">
+      <aside className="fixed inset-y-0 left-0 z-10 hidden w-[232px] lg:block">
         <Sidebar
+          sample={sample}
           connection={connection}
           active={active}
           onNavigate={(href) => setActive(href)}
@@ -169,6 +145,7 @@ export function Dashboard() {
           returnFocus={menuButton}
         >
           <Sidebar
+            sample={sample}
             connection={connection}
             active={active}
             onNavigate={(href) => {
@@ -178,43 +155,43 @@ export function Dashboard() {
           />
         </DialogContent>
       </Dialog>
-      <main id="main-content" className="min-w-0 lg:ml-[280px]" tabIndex={-1}>
+      <main id="main-content" className="min-w-0 [container-type:inline-size] lg:ml-[232px]" tabIndex={-1}>
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className="mx-auto max-w-[1550px] px-4 pb-8 pt-5 sm:px-7 lg:px-8 lg:pt-7"
+          className="mx-auto max-w-[1550px] px-4 pb-8 sm:px-7 lg:px-8"
         >
-          <Header
-            menuButton={menuButton}
-            loading={loading}
-            onRefresh={() => {
-              setLoading(true);
-              void load(true);
-              void checkConnection();
-            }}
-            onMenu={() => setMenu(true)}
-          />
-          <div aria-busy={loading} className="space-y-5">
-            <div className="grid gap-4 min-[460px]:grid-cols-2 xl:grid-cols-4">
-              {Array.from({ length: 4 }, (_, index) => (
-                <StatCard key={index} metric={metrics?.[index]} />
-              ))}
-            </div>
-            <div className="grid gap-5 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
-              <QualityTrendChart evaluations={evaluations} />
-              <FailureModesList modes={data?.failureModes} />
-            </div>
-            <EvaluationCharts
-              modes={data?.failureModes}
-              dimensions={data?.qualityDimensions}
+          <Header menuButton={menuButton} onMenu={() => setMenu(true)} />
+          <WorkspaceLauncher sample={sample} />
+          <SampleTour sample={sample} />
+          {sample ? <section className="mx-auto w-full max-w-[1280px] lg:w-[84%]" aria-labelledby="workspace-analytics">
+            <AnalyticsHeader
+              loading={loading}
+              onRefresh={() => {
+                setLoading(true);
+                void load(true);
+                void checkConnection();
+              }}
             />
-            <FlightCharts />
-            <RecentEvaluationsTable evaluations={evaluations} />
-          </div>
-          <footer className="mt-5 text-xs text-muted-foreground">
-            Evaluation overview uses sample data.
-          </footer>
+            <div aria-busy={loading} className="space-y-5">
+              <div className="grid gap-4 md:grid-cols-2">
+                <QualityTrendChart evaluations={evaluations} />
+                <FailureModesList modes={data?.failureModes} />
+              </div>
+              <div className="grid gap-4 min-[460px]:grid-cols-2 xl:grid-cols-4">
+                {Array.from({ length: 4 }, (_, index) => (
+                  <StatCard key={index} metric={metrics?.[index]} />
+                ))}
+              </div>
+              <EvaluationCharts
+                modes={data?.failureModes}
+                dimensions={data?.qualityDimensions}
+              />
+              <FlightCharts />
+              <RecentEvaluationsTable evaluations={evaluations} />
+            </div>
+          </section> : <LiveOverview />}
         </motion.div>
       </main>
     </div>

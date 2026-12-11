@@ -32,8 +32,8 @@ export const Button = forwardRef<
       className={cn(
         buttonStyles,
         variant === "primary"
-          ? "border-transparent bg-primary text-primary-foreground hover:brightness-90"
-          : "border-border bg-card text-foreground hover:bg-muted",
+          ? "border-[color:var(--blue-border)] bg-primary text-primary-foreground hover:bg-[var(--blue-border)]"
+          : "border-border bg-card text-foreground hover:border-[color:var(--blue-border)] hover:bg-primary hover:text-white",
         className,
       )}
       {...props}

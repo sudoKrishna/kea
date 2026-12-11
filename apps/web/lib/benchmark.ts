@@ -1,3 +1,4 @@
+import { readWorkspaceToken } from "./workspace-session";
 import type {
   BenchmarkDimension,
   BenchmarkProvider,
@@ -51,6 +52,7 @@ function openHistory(): Promise<IDBDatabase> {
 }
 
 export async function loadHistory(): Promise<StoredTurn[]> {
+  if (readWorkspaceToken()) return [];
   const database = await openHistory();
   try {
     return await new Promise((resolve, reject) => {
@@ -72,6 +74,7 @@ export async function loadHistory(): Promise<StoredTurn[]> {
 }
 
 export async function saveTurn(turn: StoredTurn): Promise<void> {
+  if (readWorkspaceToken()) return;
   const database = await openHistory();
   try {
     await new Promise<void>((resolve, reject) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { workspaceFetch } from "../../lib/workspace-session";
 import { Check, Copy, KeyRound, RotateCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiUrl } from "../dashboard/sidebar";
@@ -13,7 +14,7 @@ export function ApiKeysPanel() {
   const [revealed, setRevealed] = useState({ ingest: false, review: false });
   const [copied, setCopied] = useState<"ingest" | "review" | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("Use your existing reviewer key once to generate keys for this workspace.");
+  const [message, setMessage] = useState("Save an existing reviewer key for this browser, or generate a new pair.");
 
   useEffect(() => {
     const syncKeys = () => {
@@ -27,6 +28,17 @@ export function ApiKeysPanel() {
     return subscribeToWorkspaceApiKeys(syncKeys);
   }, []);
 
+  function saveReviewerKey() {
+    const reviewKey = currentReviewKey.trim();
+    if (!reviewKey) return;
+    try {
+      saveWorkspaceApiKeys({ ingestKey: keys?.ingestKey ?? "", reviewKey });
+      setMessage("Reviewer key saved for this browser.");
+    } catch {
+      setMessage("Browser storage is unavailable.");
+    }
+  }
+
   async function generateKeys() {
     if (!currentReviewKey.trim()) {
       setMessage("Enter the current reviewer key from your backend setup first.");
@@ -37,7 +49,7 @@ export function ApiKeysPanel() {
     setBusy(true);
     setMessage("Generating and securing workspace keys…");
     try {
-      const response = await fetch(`${apiUrl}/api/v1/settings/api-keys/rotate`, {
+      const response = await workspaceFetch(`${apiUrl}/api/v1/settings/api-keys/rotate`, {
         method: "POST",
         headers: { "x-kea-review-key": currentReviewKey },
         cache: "no-store",
@@ -99,8 +111,11 @@ export function ApiKeysPanel() {
         <div className="flex flex-wrap items-end gap-3">
           <label htmlFor="current-review-key" className="min-w-52 flex-1 text-sm font-medium">
             Current reviewer key
-            <input id="current-review-key" type="password" autoComplete="current-password" value={currentReviewKey} onChange={(event) => setCurrentReviewKey(event.target.value)} className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground" placeholder="Required for initial setup or rotation" />
+            <input id="current-review-key" type="password" autoComplete="current-password" value={currentReviewKey} onChange={(event) => setCurrentReviewKey(event.target.value)} className="mt-2 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground" placeholder="Enter your existing reviewer key" />
           </label>
+          <Button disabled={busy || !currentReviewKey.trim()} onClick={saveReviewerKey}>
+            Save reviewer key
+          </Button>
           <Button variant="primary" disabled={busy || !currentReviewKey.trim()} onClick={() => void generateKeys()}>
             <RotateCw size={15} aria-hidden className={busy ? "motion-safe:animate-spin" : undefined} />
             Generate and rotate keys
