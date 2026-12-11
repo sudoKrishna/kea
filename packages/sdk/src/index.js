@@ -1,13 +1,14 @@
 export class KeaClient {
-  constructor({ baseUrl = process.env.KEA_API_URL || "http://localhost:8000", ingestKey = process.env.KEA_INGEST_KEY, reviewKey = process.env.KEA_REVIEW_KEY } = {}) {
+  constructor({ baseUrl = process.env.KEA_API_URL || "http://localhost:8000", ingestKey = process.env.KEA_INGEST_KEY, reviewKey = process.env.KEA_REVIEW_KEY, accessToken = process.env.KEA_ACCESS_TOKEN } = {}) {
     this.baseUrl = baseUrl.replace(/\/$/, "");
+    this.accessToken = accessToken;
     this.keys = { ingestKey, reviewKey };
   }
 
   async request(path, { method = "GET", body, auth = "none" } = {}) {
     const key = this.keys[auth];
     const keyHeader = auth === "ingestKey" ? "x-kea-ingest-key" : "x-kea-review-key";
-    const headers = { accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }), ...(key ? { [keyHeader]: key } : {}) };
+    const headers = { accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }), ...(this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : key ? { [keyHeader]: key } : {}) };
     const response = await fetch(`${this.baseUrl}${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(`Kea API ${response.status}: ${result.error || response.statusText}`);
