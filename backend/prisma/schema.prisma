@@ -186,3 +186,11 @@ model AutopilotPolicy {
 
   @@map("autopilot_policies")
 }
+
+model ApiCredential {
+  name       String   @id
+  secretHash String   @map("secret_hash")
+  updatedAt  DateTime @map("updated_at")
+
+  @@map("api_credentials")
+}

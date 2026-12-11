@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiUrl } from "../dashboard/sidebar";
 import { WorkspacePageShell } from "../dashboard/workspace-page-shell";
 import { Button, Card } from "../ui/primitives";
+import { readWorkspaceApiKeys, subscribeToWorkspaceApiKeys } from "../../lib/api-keys";
 
 type Candidate = {
   id: string;
@@ -19,6 +20,15 @@ export function DatasetReview() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("Enter the reviewer key configured on the API to load pending examples.");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const syncKey = () => {
+      const keys = readWorkspaceApiKeys();
+      if (keys) setKey(keys.reviewKey);
+    };
+    syncKey();
+    return subscribeToWorkspaceApiKeys(syncKey);
+  }, []);
 
   const load = useCallback(async () => {
     if (!key) return;
@@ -73,7 +83,7 @@ export function DatasetReview() {
         <div className="flex flex-wrap items-center gap-3">
           <span className="grid size-9 place-items-center rounded-lg bg-accent text-accent-foreground"><ShieldCheck size={17} aria-hidden /></span>
           <div className="min-w-0 flex-1">
-            <label htmlFor="review-key" className="block text-sm font-medium">Reviewer key</label>
+            <div className="flex items-center gap-2"><label htmlFor="review-key" className="block text-sm font-medium">Reviewer key</label><a href="/settings/api-keys" className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Manage keys</a></div>
             <p className="mt-0.5 text-xs text-muted-foreground">Used to load the protected review queue.</p>
           </div>
           <input id="review-key" type="password" value={key} onChange={(event) => setKey(event.target.value)} placeholder="DATASET_REVIEW_API_KEY" className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground sm:w-72" />

@@ -33,3 +33,5 @@ export {
   listRegressionRuns,
 } from "./regressions.js";
 export { disconnectDatabase } from "./client.js";
+export { checkApiKey, rotateApiKeys } from "./api-keys.js";
+export type { ApiKeyCheck, ApiKeyKind } from "./api-keys.js";

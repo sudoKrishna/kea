@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiUrl } from "../dashboard/sidebar";
 import { WorkspacePageShell } from "../dashboard/workspace-page-shell";
+import { readWorkspaceApiKeys, subscribeToWorkspaceApiKeys } from "../../lib/api-keys";
 
 type Section = "evaluators" | "reviews" | "experiments" | "autopilot";
 type Evaluator = { id: string; name: string; version: number; enabled: boolean; description: string; rules: unknown[] };
@@ -28,6 +29,15 @@ export function ControlPanel({ section: rawSection }: { section: string }) {
   const [reviewTarget, setReviewTarget] = useState("");
   const [proposalRules, setProposalRules] = useState<Record<string, string>>({});
   const [dimensions, setDimensions] = useState({ correctness: 3, helpfulness: 3, safety: 3, faithfulness: 3 });
+
+  useEffect(() => {
+    const syncKey = () => {
+      const keys = readWorkspaceApiKeys();
+      if (keys) setKey(keys.reviewKey);
+    };
+    syncKey();
+    return subscribeToWorkspaceApiKeys(syncKey);
+  }, []);
 
   const api = useCallback(async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(`${apiUrl}${path}`, { method, headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...(key ? { "x-kea-review-key": key } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -76,7 +86,7 @@ export function ControlPanel({ section: rawSection }: { section: string }) {
       onRefresh={() => void load()}
     >
         <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm">
-          <label htmlFor="review-key" className="text-sm font-medium">Reviewer key</label>
+          <div className="flex items-center gap-2 text-sm font-medium"><label htmlFor="review-key">Reviewer key</label><a href="/settings/api-keys" className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Manage keys</a></div>
           <input id="review-key" type="password" value={key} onChange={(event) => setKey(event.target.value)} className="h-10 min-w-64 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground" placeholder="DATASET_REVIEW_API_KEY" />
           <span role="status" className="w-full text-xs text-muted-foreground">{message}</span>
         </div>
