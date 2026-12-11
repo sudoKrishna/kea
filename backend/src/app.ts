@@ -12,6 +12,7 @@ import { registerGoldenCaseRoutes } from "./routes/golden-cases.js";
 import { registerLocomotionRoutes } from "./routes/locomotion.js";
 import { registerRegressionRoutes } from "./routes/regressions.js";
 import { registerTrafficDatasetRoutes } from "./routes/traffic-datasets.js";
+import { registerSettingsRoutes } from "./routes/settings.js";
 
 export function createApp(judges = createJudges()) {
   const app = express();
@@ -28,6 +29,7 @@ export function createApp(judges = createJudges()) {
   registerHumanReviewRoutes(app);
   registerGoldenCaseRoutes(app);
   registerTrafficDatasetRoutes(app);
+  registerSettingsRoutes(app);
   registerRegressionRoutes(app, judges);
   registerLocomotionRoutes(app, judges);
   return app;

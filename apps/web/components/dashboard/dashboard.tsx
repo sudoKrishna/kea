@@ -155,7 +155,7 @@ export function Dashboard() {
       >
         Skip to content
       </a>
-      <aside className="fixed inset-y-0 left-0 z-10 hidden w-[252px] lg:block">
+      <aside className="fixed inset-y-0 left-0 z-10 hidden w-[280px] lg:block">
         <Sidebar
           connection={connection}
           active={active}
@@ -178,7 +178,7 @@ export function Dashboard() {
           />
         </DialogContent>
       </Dialog>
-      <main id="main-content" className="min-w-0 lg:ml-[252px]" tabIndex={-1}>
+      <main id="main-content" className="min-w-0 lg:ml-[280px]" tabIndex={-1}>
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}

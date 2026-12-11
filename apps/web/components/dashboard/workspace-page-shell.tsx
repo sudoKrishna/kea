@@ -34,10 +34,10 @@ export function WorkspacePageShell({
   return (
     <div className="dashboard-shell min-h-screen bg-background font-[family-name:var(--font-geist-sans)] text-foreground">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3">Skip to content</a>
-      <aside className="fixed inset-y-0 left-0 z-10 hidden w-[252px] lg:block">
+      <aside className="fixed inset-y-0 left-0 z-10 hidden w-[280px] lg:block">
         <Sidebar connection={connection} active={active} />
       </aside>
-      <main id="main-content" className="min-w-0 lg:ml-[252px]" tabIndex={-1}>
+      <main id="main-content" className="min-w-0 lg:ml-[280px]" tabIndex={-1}>
         <div className="mx-auto max-w-[1550px] px-4 pb-8 pt-5 sm:px-7 lg:px-8 lg:pt-7">
           <header className="mb-7">
             <p className="mb-5 text-[10px] font-semibold tracking-[0.12em] text-muted-foreground sm:text-[11px]">
@@ -60,7 +60,7 @@ export function WorkspacePageShell({
           <nav aria-label="Workspace pages" className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 lg:hidden">
             {[
               ["Overview", "/workspace"], ["Datasets", "/datasets"], ["Evaluators", "/control/evaluators"],
-              ["Experiments", "/control/experiments"], ["Reviews", "/control/reviews"], ["Autopilot", "/control/autopilot"],
+              ["Experiments", "/control/experiments"], ["Reviews", "/control/reviews"], ["Autopilot", "/control/autopilot"], ["API keys", "/settings/api-keys"],
             ].map(([label, href]) => <a key={href} href={href} aria-current={active === href ? "page" : undefined} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-colors ${active === href ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{label}</a>)}
           </nav>
           {children}
