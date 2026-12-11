@@ -7,21 +7,34 @@ import type { createJudges } from "../judges/providers.js";
 import { isJudgeNotConfiguredError } from "../judges/judge.js";
 import { requireApiKey } from "../security/api-key.js";
 import { publicWorkspaceMode } from "../security/workspace-access.js";
+import { ecommerceDemoOrders, runEcommerceDemoTool } from "../playground/ecommerce.js";
 
 const requestSchema = z.object({
   prompt: z.string().trim().min(1).max(4_000),
-  appName: z.string().trim().min(1).max(120).default("Support assistant playground"),
-  promptVersion: z.enum(["support-v1", "support-v2"]).default("support-v1"),
+  orderId: z.string().trim().min(1).max(32),
+  appName: z.string().trim().min(1).max(120).default("Kea Shop support"),
+  promptVersion: z.enum(["shop-v1", "shop-v2"]).default("shop-v1"),
 });
 
 export function registerPlaygroundRoutes(app: Express, judges: ReturnType<typeof createJudges>): void {
   const active = new Set<string>();
 
+  app.get("/api/v1/playground/orders", async (request: Request, response: Response): Promise<void> => {
+    if (!publicWorkspaceMode && !(await requireApiKey(request, response, "review"))) return;
+    response.setHeader("cache-control", "no-store");
+    response.json({ items: ecommerceDemoOrders });
+  });
+
   app.post("/api/v1/playground/chat", async (request: Request, response: Response): Promise<void> => {
     if (!publicWorkspaceMode && !(await requireApiKey(request, response, "review"))) return;
     const parsed = requestSchema.safeParse(request.body);
     if (!parsed.success) {
-      response.status(400).json({ error: "Enter a question (up to 4,000 characters)." });
+      response.status(400).json({ error: "Choose a demo order and enter a question (up to 4,000 characters)." });
+      return;
+    }
+    const demoOrder = ecommerceDemoOrders.find(({ id }) => id === parsed.data.orderId);
+    if (!demoOrder) {
+      response.status(400).json({ error: "Choose one of the available fictional demo orders." });
       return;
     }
 
@@ -32,6 +45,11 @@ export function registerPlaygroundRoutes(app: Express, judges: ReturnType<typeof
     }
 
     const judge = judges[config.judgeProvider];
+    if (!judge.configured) {
+      response.status(503).json({ error: "Configure a model provider key on the Kea backend before using the live playground." });
+      return;
+    }
+    const tool = runEcommerceDemoTool(parsed.data.prompt, demoOrder.id);
     const controller = new AbortController();
     const cancel = () => controller.abort();
     active.add(client);
@@ -39,15 +57,27 @@ export function registerPlaygroundRoutes(app: Express, judges: ReturnType<typeof
     const startedAt = performance.now();
 
     try {
-      const style = parsed.data.promptVersion === "support-v1"
+      const style = parsed.data.promptVersion === "shop-v1"
         ? "Answer in a concise, friendly paragraph. Give the most useful next step first."
         : "Answer with short numbered steps. Be careful about account security; never ask for or reveal passwords or private credentials.";
       const completion = await judge.completeText([
         {
           role: "system",
-          content: `You are the AI assistant inside a fictional company's support app. ${style} If the prompt lacks enough detail, ask one brief clarifying question. Do not claim to have performed account actions.`,
+          content: [
+            "You are ShopAssist, the support chatbot for a fictional ecommerce store inside Kea's playground.",
+            "Answer only from the supplied order-service result. Never invent order, shipment, refund, or customer details.",
+            "If order lookup failed, say tracking is temporarily unavailable and offer a human handoff; do not guess.",
+            "For damaged items, explain that the demo can hand the customer to support, but no claim, return, or refund was submitted.",
+            "For address changes, explain eligibility and say no address was changed in this demo.",
+            "Do not ask for passwords, full payment details, or sensitive personal information. If needed, ask one short clarifying question.",
+            style,
+          ].join(" "),
         },
-        { role: "user", content: parsed.data.prompt },
+        { role: "user", content: JSON.stringify({
+          orderId: demoOrder.id,
+          customerMessage: parsed.data.prompt,
+          ecommerceToolResult: tool.context,
+        }) },
       ], controller.signal, 512);
       const latencyMs = Math.round(performance.now() - startedAt);
       const costUsd = completion.inputTokens !== null && completion.outputTokens !== null
@@ -59,9 +89,17 @@ export function registerPlaygroundRoutes(app: Express, judges: ReturnType<typeof
         modelVersion: parsed.data.promptVersion,
         prompt: parsed.data.prompt,
         response: completion.text,
-        tags: ["playground", "support"],
+        tags: ["playground", "ecommerce", tool.intent],
         metadata: {
           origin: "kea-playground",
+          domain: "ecommerce-support",
+          orderId: demoOrder.id,
+          intent: tool.intent,
+          toolName: tool.toolCall.name,
+          status: tool.toolCall.status === "error" ? "failed" : "success",
+          ...(tool.toolCall.status === "error" ? { errorCode: tool.toolCall.errorCode } : {}),
+          toolCall: tool.toolCall,
+          toolResult: tool.context,
           provider: judge.provider,
           model: judge.model,
           latencyMs,
@@ -75,9 +113,13 @@ export function registerPlaygroundRoutes(app: Express, judges: ReturnType<typeof
       response.json({
         turnId: randomUUID(),
         prompt: parsed.data.prompt,
+        orderId: demoOrder.id,
         assistantResponse: completion.text,
         source: parsed.data.appName,
         promptVersion: parsed.data.promptVersion,
+        intent: tool.intent,
+        toolCall: tool.toolCall,
+        toolResult: tool.context,
         provider: judge.provider,
         model: judge.model,
         latencyMs,
