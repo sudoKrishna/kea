@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { apiUrl, Sidebar } from "./sidebar";
 import { ThemeSwitch } from "./theme-switch";
+import { WorkspaceActions } from "./workspace-actions";
 import { Button } from "../ui/primitives";
 
 export function WorkspacePageShell({
@@ -40,9 +41,12 @@ export function WorkspacePageShell({
       <main id="main-content" className="min-w-0 lg:ml-[280px]" tabIndex={-1}>
         <div className="mx-auto max-w-[1550px] px-4 pb-8 pt-5 sm:px-7 lg:px-8 lg:pt-7">
           <header className="mb-7">
-            <p className="mb-5 text-[10px] font-semibold tracking-[0.12em] text-muted-foreground sm:text-[11px]">
-              EVALUATION WORKSPACE <span className="mx-1">/</span> {title.toUpperCase()}
-            </p>
+            <div className="mb-5 flex items-center gap-2 border-b border-border pb-3">
+              <p className="text-[10px] font-semibold tracking-[0.12em] text-muted-foreground sm:text-[11px]">
+                EVALUATION WORKSPACE <span className="mx-1">/</span> {title.toUpperCase()}
+              </p>
+              <WorkspaceActions />
+            </div>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-[2.55rem] sm:leading-tight">{title}</h1>
@@ -62,6 +66,7 @@ export function WorkspacePageShell({
               ["Overview", "/workspace"], ["Datasets", "/datasets"], ["Evaluators", "/control/evaluators"],
               ["Experiments", "/control/experiments"], ["Reviews", "/control/reviews"], ["Autopilot", "/control/autopilot"], ["API keys", "/settings/api-keys"],
             ].map(([label, href]) => <a key={href} href={href} aria-current={active === href ? "page" : undefined} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-colors ${active === href ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{label}</a>)}
+            <a href="https://github.com/sudoKrishna/kea/issues" className="whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">Support</a>
           </nav>
           {children}
           <footer className="mt-6 text-xs text-muted-foreground">Kea · Evaluation workspace</footer>

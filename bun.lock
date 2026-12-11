@@ -72,6 +72,16 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/cli": {
+      "name": "@kea/cli",
+      "version": "0.1.0",
+      "bin": {
+        "kea": "src/cli.js",
+      },
+      "dependencies": {
+        "@kea/sdk": "workspace:*",
+      },
+    },
     "packages/eslint-config": {
       "name": "@repo/eslint-config",
       "version": "0.0.0",
@@ -88,6 +98,17 @@
         "eslint-plugin-turbo": "2.10.12",
         "globals": "17.12.0",
       },
+    },
+    "packages/mcp-server": {
+      "name": "@kea/mcp-server",
+      "version": "0.1.0",
+      "dependencies": {
+        "@kea/sdk": "workspace:*",
+      },
+    },
+    "packages/sdk": {
+      "name": "@kea/sdk",
+      "version": "0.1.0",
     },
     "packages/typescript-config": {
       "name": "@repo/typescript-config",
@@ -108,24 +129,6 @@
         "@types/react-dom": "18",
         "eslint": "10.9.1",
         "typescript": "7.0.2",
-      },
-    },
-    "packages/sdk": {
-      "name": "@kea/sdk",
-      "version": "0.1.0",
-    },
-    "packages/cli": {
-      "name": "@kea/cli",
-      "version": "0.1.0",
-      "dependencies": {
-        "@kea/sdk": "workspace:*",
-      },
-    },
-    "packages/mcp-server": {
-      "name": "@kea/mcp-server",
-      "version": "0.1.0",
-      "dependencies": {
-        "@kea/sdk": "workspace:*",
       },
     },
   },
@@ -288,6 +291,12 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
+    "@kea/cli": ["@kea/cli@workspace:packages/cli"],
+
+    "@kea/mcp-server": ["@kea/mcp-server@workspace:packages/mcp-server"],
+
+    "@kea/sdk": ["@kea/sdk@workspace:packages/sdk"],
+
     "@next/env": ["@next/env@14.2.35", "", {}, "sha512-DuhvCtj4t9Gwrx80dmz2F4t/zKQ4ktN8WrMwOuVzkJfBilwAwGr6v16M5eI8yCuZ63H9TTuEU09Iu2HqkzFPVQ=="],
 
     "@next/eslint-plugin-next": ["@next/eslint-plugin-next@16.3.4", "", { "dependencies": { "@eslint-community/eslint-utils": "4.9.1", "fast-glob": "3.3.1" } }, "sha512-szW9y2Aumu4z88YXfTzcFsgUAg2k64uzbtcO5L9f1AKS4w/GUKJcbFllRflROVyNPgJtGOnvNxiyp3v6b+prIA=="],
@@ -383,9 +392,6 @@
     "@repo/typescript-config": ["@repo/typescript-config@workspace:packages/typescript-config"],
 
     "@repo/ui": ["@repo/ui@workspace:packages/ui"],
-    "@kea/sdk": ["@kea/sdk@workspace:packages/sdk"],
-    "@kea/cli": ["@kea/cli@workspace:packages/cli"],
-    "@kea/mcp-server": ["@kea/mcp-server@workspace:packages/mcp-server"],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 

@@ -11,6 +11,7 @@ import {
   FlaskConical,
   Footprints,
   LayoutDashboard,
+  LifeBuoy,
   KeyRound,
   MessagesSquare,
   Search,
@@ -123,7 +124,7 @@ export function Sidebar({
       <Link
         href="/workspace"
         onClick={() => onNavigate?.("/workspace")}
-        className="flex min-h-[76px] items-center gap-3 border-b border-[#242424] px-5 transition-colors hover:bg-[#0a0a0a]"
+        className="flex min-h-[76px] items-center gap-3 border-b border-[#363636] px-5 transition-colors hover:bg-[#0a0a0a]"
       >
         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg border border-[#363636] bg-[#171717] text-sm font-semibold text-white">K</span>
         <span className="min-w-0 flex-1">
@@ -192,6 +193,15 @@ export function Sidebar({
         {!hasResults && <p className="px-3 py-6 text-xs text-[#777]">No pages match “{query}”.</p>}
       </nav>
 
+      <div className="px-3 pb-2">
+        <a
+          href="https://github.com/sudoKrishna/kea/issues"
+          className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium text-[#b8b8b8] transition-colors hover:bg-[#141414] hover:text-white"
+        >
+          <LifeBuoy size={16} strokeWidth={1.7} aria-hidden className="shrink-0 text-[#858585]" />
+          Support
+        </a>
+      </div>
       <div role="status" className="border-t border-[#242424] px-5 py-4">
         <div className="flex items-center gap-2 text-[11px] font-medium text-[#c0c0c0]">
           <span aria-hidden className={cn("size-2 rounded-full", connection === "connected" ? "bg-emerald-500" : connection === "checking" ? "bg-amber-400" : "bg-[#666]")} />
