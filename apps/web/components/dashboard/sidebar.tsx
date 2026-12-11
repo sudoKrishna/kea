@@ -3,6 +3,7 @@
 import {
   Activity,
   Bell,
+  Bot,
   ChartLine,
   CircleAlert,
   FileText,
@@ -67,6 +68,7 @@ export const evaluationLinks = [
 ];
 
 export const buildLinks = [
+  { name: "AI app playground", href: "/playground", icon: Bot },
   { name: "Benchmark chat", href: "/benchmark", icon: MessagesSquare },
   { name: "Puzzle lab", href: "/puzzle", icon: Boxes },
   { name: "Locomotion Lab", href: "/locomotion", icon: Footprints },

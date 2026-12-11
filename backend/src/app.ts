@@ -14,6 +14,7 @@ import { registerLocomotionRoutes } from "./routes/locomotion.js";
 import { registerRegressionRoutes } from "./routes/regressions.js";
 import { registerTrafficDatasetRoutes } from "./routes/traffic-datasets.js";
 import { registerSettingsRoutes } from "./routes/settings.js";
+import { registerPlaygroundRoutes } from "./routes/playground.js";
 
 export function createApp(judges = createJudges()) {
   const app = express();
@@ -40,6 +41,7 @@ export function createApp(judges = createJudges()) {
   registerGoldenCaseRoutes(app);
   registerTrafficDatasetRoutes(app);
   registerSettingsRoutes(app);
+  registerPlaygroundRoutes(app, judges);
   registerRegressionRoutes(app, judges);
   registerLocomotionRoutes(app, judges);
   return app;

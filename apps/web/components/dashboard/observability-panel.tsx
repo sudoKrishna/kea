@@ -2,6 +2,7 @@
 
 import { readWorkspaceToken, workspaceFetch } from "../../lib/workspace-session";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { sampleTraffic } from "../../lib/sample-workspace";
@@ -314,6 +315,13 @@ function IntegrationSteps() {
   return (
     <WorkspacePageShell {...observabilitySections.integrations} active="/workspace/integrations">
       <div className="space-y-4">
+        <Card className="flex flex-wrap items-center justify-between gap-4 border-[color:var(--blue-border)] p-5">
+          <div>
+            <h2 className="font-semibold">Try Kea with a live AI app</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Chat with a demo support assistant. Its model responses flow into this workspace’s real traffic and review pipeline.</p>
+          </div>
+          <Link href="/playground" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">Open AI app playground <ArrowRight size={15} aria-hidden /></Link>
+        </Card>
         <Card className="space-y-3 p-5">
           <h2 className="font-semibold">Send your first sample</h2>
           <p className="text-sm text-muted-foreground">Send traffic from your application server. For a public workspace, use an ingestion-role access token with <code>Authorization: Bearer &lt;token&gt;</code>. For a local workspace, use the ingestion key from <Link href="/settings/api-keys" className="underline">API keys</Link> as shown below.</p>
