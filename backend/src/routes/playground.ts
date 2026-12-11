@@ -80,7 +80,8 @@ export function registerPlaygroundRoutes(app: Express, judges: ReturnType<typeof
         }) },
       ], controller.signal, 512);
       const latencyMs = Math.round(performance.now() - startedAt);
-      const costUsd = completion.inputTokens !== null && completion.outputTokens !== null
+      const costUsd = completion.inputTokens !== null && completion.outputTokens !== null &&
+        judge.inputUsdPerMillion !== undefined && judge.outputUsdPerMillion !== undefined
         ? ((completion.inputTokens * (judge.inputUsdPerMillion ?? 0)) +
             (completion.outputTokens * (judge.outputUsdPerMillion ?? 0))) / 1_000_000
         : null;

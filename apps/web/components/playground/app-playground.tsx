@@ -25,8 +25,12 @@ type Turn = {
   trafficStatus?: "accepted" | "duplicate" | "not_sampled";
   error?: string;
   busy?: boolean;
+  evaluating?: boolean;
+  evaluation?: { id: string; overallScore: number | null; summary: string };
+  evaluationError?: string;
 };
 type DemoOrder = { id: string; label: string; suggestion: string };
+type GoldenCase = { id: string; prompt: string; referenceAnswer: string };
 
 const inputClass = "min-h-11 rounded-lg border border-solid border-border bg-background px-3 text-sm text-foreground";
 
@@ -35,6 +39,7 @@ export function AppPlayground() {
   const [appName, setAppName] = useState("Kea Shop support");
   const [version, setVersion] = useState("shop-v1");
   const [orders, setOrders] = useState<DemoOrder[]>([]);
+  const [goldenCases, setGoldenCases] = useState<GoldenCase[]>([]);
   const [orderId, setOrderId] = useState("KEA-ORD-1042");
   const [prompt, setPrompt] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -51,14 +56,18 @@ export function AppPlayground() {
   useEffect(() => {
     if (!apiKey && !readWorkspaceToken()) return;
     const controller = new AbortController();
-    workspaceFetch(`${apiUrl}/api/v1/playground/orders`, {
-      headers: apiKey ? { "x-kea-review-key": apiKey } : undefined,
-      cache: "no-store",
-      signal: controller.signal,
-    }).then(async (response) => {
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Could not load demo orders.");
-      if (!controller.signal.aborted) setOrders(body.items as DemoOrder[]);
+    const headers = apiKey ? { "x-kea-review-key": apiKey } : undefined;
+    Promise.all([
+      workspaceFetch(`${apiUrl}/api/v1/playground/orders`, { headers, cache: "no-store", signal: controller.signal }),
+      workspaceFetch(`${apiUrl}/api/v1/golden-cases?limit=100`, { headers, cache: "no-store", signal: controller.signal }),
+    ]).then(async ([ordersResponse, casesResponse]) => {
+      const [ordersBody, casesBody] = await Promise.all([ordersResponse.json(), casesResponse.json()]);
+      if (!ordersResponse.ok) throw new Error(ordersBody.error ?? "Could not load demo orders.");
+      if (!casesResponse.ok) throw new Error(casesBody.error ?? "Could not load golden cases.");
+      if (!controller.signal.aborted) {
+        setOrders(ordersBody.items as DemoOrder[]);
+        setGoldenCases(casesBody.items as GoldenCase[]);
+      }
     }).catch(() => {
       if (!controller.signal.aborted) setError("Could not load the demo store. Check your workspace connection.");
     });
@@ -112,6 +121,42 @@ export function AppPlayground() {
     }
   }
 
+  async function evaluate(turn: Turn) {
+    const goldenCase = goldenCases.find((item) => item.prompt === turn.prompt);
+    if (!goldenCase || !turn.response || turn.evaluating) return;
+    setTurns((current) => current.map((item) => item.id === turn.id ? { ...item, evaluating: true, evaluationError: undefined } : item));
+    try {
+      const response = await workspaceFetch(`${apiUrl}/api/v1/evaluations`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(apiKey ? { "x-kea-review-key": apiKey } : {}),
+        },
+        body: JSON.stringify({
+          goldenCaseId: goldenCase.id,
+          candidateResponse: turn.response,
+          modelVersion: turn.promptVersion,
+          ...(turn.latencyMs === undefined ? {} : { candidateLatencyMs: turn.latencyMs }),
+          ...(turn.costUsd == null ? {} : { candidateCostUsd: turn.costUsd }),
+        }),
+        cache: "no-store",
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? `Evaluation failed (${response.status}).`);
+      setTurns((current) => current.map((item) => item.id === turn.id ? {
+        ...item,
+        evaluating: false,
+        evaluation: { id: body.id, overallScore: body.overallScore, summary: body.result?.summary ?? "Evaluation complete." },
+      } : item));
+    } catch (failure) {
+      setTurns((current) => current.map((item) => item.id === turn.id ? {
+        ...item,
+        evaluating: false,
+        evaluationError: failure instanceof Error ? failure.message : "Could not evaluate this response.",
+      } : item));
+    }
+  }
+
   const hasAccess = Boolean(apiKey || readWorkspaceToken());
   const accepted = turns.filter((turn) => turn.trafficStatus === "accepted").length;
   const completedTurns = turns.filter((turn) => turn.response);
@@ -120,6 +165,10 @@ export function AppPlayground() {
     : null;
   const averageCost = completedTurns.filter((turn) => turn.costUsd !== null && turn.costUsd !== undefined);
   const toolFailures = turns.filter((turn) => turn.toolCall?.status === "error").length;
+  const evaluationTurns = turns.filter((turn) => turn.evaluation);
+  const averageScore = evaluationTurns.length
+    ? (evaluationTurns.reduce((sum, turn) => sum + (turn.evaluation?.overallScore ?? 0), 0) / evaluationTurns.length).toFixed(2)
+    : "—";
 
   return (
     <WorkspacePageShell
@@ -173,6 +222,23 @@ export function AppPlayground() {
                         <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[11px] leading-5 text-muted-foreground">{JSON.stringify(turn.toolResult, null, 2)}</pre>
                       </details>
                     </div>}
+                    {turn.response && (turn.evaluation ? (
+                      <div className="mt-3 rounded-lg border border-solid border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
+                        <p className="font-semibold text-emerald-500">Judge score: {turn.evaluation.overallScore?.toFixed(1) ?? "pending"}/5</p>
+                        <p className="mt-1 leading-5 text-muted-foreground">{turn.evaluation.summary}</p>
+                        <Link href="/control/reviews" className="mt-2 inline-flex items-center gap-1 underline underline-offset-4">Review judge score <ArrowRight size={12} aria-hidden /></Link>
+                      </div>
+                    ) : goldenCases.some((item) => item.prompt === turn.prompt) ? (
+                      <div className="mt-3">
+                        <Button variant="primary" disabled={turn.evaluating} onClick={() => void evaluate(turn)}>
+                          {turn.evaluating ? "Scoring with Kea…" : "Run judge evaluation"}
+                        </Button>
+                        {turn.evaluationError && <p role="alert" className="mt-2 text-xs text-destructive">{turn.evaluationError}</p>}
+                        <p className="mt-1 text-[11px] text-muted-foreground">Uses the approved golden answer and your configured judge provider; this call may use its API credits.</p>
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-xs text-muted-foreground">To score this answer, first <Link href="/datasets" className="underline underline-offset-4">review it and approve a golden answer</Link>. Then return here and send the same question.</p>
+                    ))}
                   </div>
                 </div>
               </article>
@@ -222,7 +288,8 @@ export function AppPlayground() {
               <Metric label="Tool failures" value={String(toolFailures)} />
               <Metric label="Avg. model cost" value={averageCost.length ? `$${(averageCost.reduce((sum, turn) => sum + (turn.costUsd ?? 0), 0) / averageCost.length).toFixed(5)}` : "—"} />
               <Metric label="Traffic saved" value={String(accepted)} />
-              <Metric label="Current prompt" value={version.replace("shop-", "")} />
+              <Metric label="Judge runs" value={String(evaluationTurns.length)} />
+              <Metric label="Avg. quality" value={`${averageScore}/5`} />
             </dl>
             <div className="mt-5 border-t border-solid border-border pt-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">What Kea records</p>
@@ -230,13 +297,15 @@ export function AppPlayground() {
               <FlowStep number="1" title="Order tool call" description="Order lookup, shipment tracking, refund status, address eligibility, or damage handoff." complete={turns.some((turn) => Boolean(turn.toolCall))} />
               <FlowStep number="2" title="Answer and performance" description="Kea captures the model version, tool outcome, latency, and estimated cost." complete={accepted > 0} />
               <FlowStep number="3" title="Human review → golden case" description="Verify the answer and save the correct response for this customer question." complete={false} href="/datasets" action="Review conversations" />
-              <FlowStep number="4" title="Evaluate and compare" description="Run quality checks, inspect failures, and compare assistant prompt versions." complete={false} href="/control/experiments" action="Open experiments" />
+              <FlowStep number="4" title="Evaluate and compare" description="Score responses against approved cases, inspect failures, then compare assistant prompt versions." complete={evaluationTurns.length > 0} href="/control/experiments" action="Compare versions" />
             </ol>
             </div>
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-solid border-border pt-4 text-xs">
               <Link href="/workspace/logs" className="underline underline-offset-4">Traffic logs</Link>
               <Link href="/workspace/errors" className="underline underline-offset-4">Tool errors</Link>
               <Link href="/workspace/patterns" className="underline underline-offset-4">Patterns</Link>
+              <Link href="/control/evaluators" className="underline underline-offset-4">Evaluators</Link>
+              <Link href="/control/reviews" className="underline underline-offset-4">Judge calibration</Link>
             </div>
             <Link href="/workspace/integrations" className="mt-4 flex items-center gap-2 border-t border-solid border-border pt-4 text-xs text-muted-foreground hover:text-foreground">Connect your production ecommerce app using the SDK <ArrowRight size={14} aria-hidden /></Link>
           </Card>
