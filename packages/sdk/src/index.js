@@ -1,4 +1,10 @@
+import { randomUUID } from "node:crypto";
+
 export class KeaClient {
+  #interactions = new Map();
+  #users = new Map();
+  #pending = new Set();
+
   constructor({ baseUrl = process.env.KEA_API_URL || "http://localhost:8000", ingestKey = process.env.KEA_INGEST_KEY, reviewKey = process.env.KEA_REVIEW_KEY, accessToken = process.env.KEA_ACCESS_TOKEN } = {}) {
     this.baseUrl = baseUrl.replace(/\/$/, "");
     this.accessToken = accessToken;
@@ -13,6 +19,77 @@ export class KeaClient {
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(`Kea API ${response.status}: ${result.error || response.statusText}`);
     return result;
+  }
+
+  identify(userId, properties) {
+    this.#users.set(userId, { ...this.#users.get(userId), ...properties });
+  }
+
+  begin({ userId, agentName, input, conversationId, interactionId = randomUUID(), modelVersion, tags }) {
+    if (!interactionId.trim()) throw new Error("Kea interaction IDs must be nonempty.");
+    if (this.#interactions.has(interactionId)) {
+      throw new Error(`Kea interaction "${interactionId}" is already active.`);
+    }
+
+    const startedAt = performance.now();
+    const properties = {};
+    const eventTags = tags?.slice();
+    let event;
+    let submission;
+
+    const interaction = {
+      id: interactionId,
+      setProperties: (updates) => {
+        if (event) throw new Error("Kea interaction properties are finalized after end().");
+        Object.assign(properties, updates);
+      },
+      end: (output, success = true) => {
+        event ??= {
+          source: agentName,
+          modelVersion,
+          prompt: input,
+          response: output,
+          tags: eventTags,
+          metadata: {
+            ...properties,
+            userId,
+            conversationId,
+            interactionId,
+            userProperties: this.#users.get(userId),
+            latencyMs: Math.round(performance.now() - startedAt),
+            status: success ? "success" : "failed",
+            success,
+          },
+        };
+        if (submission) return submission;
+
+        const delivery = this.ingestTraffic([event]).then(
+          (result) => {
+            this.#interactions.delete(interactionId);
+            return result;
+          },
+          (error) => {
+            submission = undefined;
+            throw error;
+          },
+        ).finally(() => this.#pending.delete(delivery));
+        submission = delivery;
+        this.#pending.add(delivery);
+        return delivery;
+      },
+    };
+    this.#interactions.set(interactionId, interaction);
+    return interaction;
+  }
+
+  getInteraction(interactionId) {
+    return this.#interactions.get(interactionId);
+  }
+
+  async shutdown() {
+    const results = await Promise.allSettled(this.#pending);
+    const failure = results.find(({ status }) => status === "rejected");
+    if (failure) throw failure.reason;
   }
 
   createEvaluation(input) { return this.request("/api/v1/evaluations", { method: "POST", body: input }); }

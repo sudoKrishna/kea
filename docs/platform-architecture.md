@@ -55,7 +55,47 @@ Open `https://<web-host>/datasets`, enter the review key, verify the answer, the
 
 ## Clients
 
-Install the workspace packages with Bun, then use `@kea/sdk` from a Node project. The CLI accepts JSON files for request bodies:
+Install the workspace packages with Bun, then use `@kea/sdk` from your Node application server. Set `KEA_API_URL` and `KEA_INGEST_KEY` for a local workspace, or `KEA_ACCESS_TOKEN` to an ingestion-role token for a public workspace.
+
+### Track interactions in TypeScript
+
+```ts
+import { randomUUID } from "node:crypto";
+import { KeaClient } from "@kea/sdk";
+
+const kea = new KeaClient();
+const conversationId = randomUUID();
+kea.identify("u-123", { plan: "pro" });
+
+const turn = kea.begin({
+  userId: "u-123",
+  agentName: "support",
+  input: "Where is my order?",
+  conversationId,
+});
+turn.setProperties({ toolName: "lookup_order" });
+await turn.end("Your order is in transit.");
+
+kea.begin({
+  userId: "u-123",
+  agentName: "support",
+  input: "When will it arrive?",
+  conversationId,
+  interactionId: "req-2",
+});
+const followUp = kea.getInteraction("req-2");
+followUp?.setProperties({ errorCode: "TIMEOUT" });
+await followUp?.end("Order lookup timed out.", false);
+await kea.shutdown();
+```
+
+Start the interaction before your AI call and end it with the actual reply or a safe error summary. Kea measures elapsed time and records the outcome in Workspace Logs. Reuse a conversation ID across turns and a stable user ID across conversations. User properties are attached to events from the client that called `identify()`. Input and output must be nonempty strings within the traffic API limits.
+
+Await `end()` to check delivery. If delivery fails, call `end()` again on the same interaction to retry the finalized event. `shutdown()` waits for sends already in progress. Saved events remain subject to the source's sampling and retention policies.
+
+### CLI
+
+The CLI accepts JSON files for request bodies.
 
 ```sh
 KEA_API_URL=https://your-kea-api.example \

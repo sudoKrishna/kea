@@ -13,8 +13,12 @@ export async function ingestTrafficEvents(events: TrafficEventInput[]) {
     const policy = await prisma.autopilotPolicy.findUnique({ where: { source: original.source } });
     if (policy?.enabled === false) { sampledOut += 1; continue; }
     let event = policy?.redactPii ? redactTraffic(original) : original;
+    const { interactionId, userId, conversationId } = original.metadata;
+    const identity = typeof interactionId === "string" && interactionId.trim()
+      ? [event.source, userId, conversationId, interactionId]
+      : [event.source, event.prompt, event.response];
     const fingerprint = createHash("sha256")
-      .update(JSON.stringify([event.source, event.prompt, event.response]))
+      .update(JSON.stringify(identity))
       .digest("hex");
     if (policy && policy.sampleRate < 1) {
       const bucket = Number.parseInt(fingerprint.slice(0, 8), 16) / 0xffffffff;

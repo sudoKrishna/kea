@@ -1,8 +1,34 @@
-export type KeaClientOptions = { baseUrl?: string; ingestKey?: string; reviewKey?: string };
+export type KeaClientOptions = { baseUrl?: string; ingestKey?: string; reviewKey?: string; accessToken?: string };
 export type TrafficEvent = { source: string; modelVersion?: string; prompt: string; response: string; tags?: string[]; metadata?: Record<string, unknown> };
+export type InteractionOptions = {
+  userId: string;
+  agentName: string;
+  input: string;
+  conversationId?: string;
+  interactionId?: string;
+  modelVersion?: string;
+  tags?: string[];
+};
+export type TrafficIngestionResult = {
+  batchId: string;
+  accepted: string[];
+  duplicates: string[];
+  sampledOut: number;
+  limitReached: number;
+  queuedForReview: number;
+};
+export interface KeaInteraction {
+  readonly id: string;
+  setProperties(properties: Record<string, unknown>): void;
+  end(output: string, success?: boolean): Promise<TrafficIngestionResult>;
+}
 export type EvaluatorRule = { type: "contains" | "not_contains"; value: string } | { type: "max_chars"; value: number } | { type: "valid_json" };
 export declare class KeaClient {
   constructor(options?: KeaClientOptions);
+  identify(userId: string, properties: Record<string, unknown>): void;
+  begin(options: InteractionOptions): KeaInteraction;
+  getInteraction(interactionId: string): KeaInteraction | undefined;
+  shutdown(): Promise<void>;
   createEvaluation(input: { prompt?: string; candidateResponse: string; goldenCaseId?: string; modelVersion?: string; candidateLatencyMs?: number; candidateCostUsd?: number; judgeMode?: "panel"; judgeWeights?: Record<string, number> }): Promise<Record<string, unknown>>;
   listEvaluations(options?: { limit?: number; offset?: number }): Promise<{ items: Record<string, unknown>[] }>;
   listGoldenCases(options?: { limit?: number; offset?: number }): Promise<{ items: Record<string, unknown>[] }>;
