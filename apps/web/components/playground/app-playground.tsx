@@ -12,7 +12,6 @@ import { readWorkspaceToken, workspaceFetch } from "../../lib/workspace-session"
 type Turn = {
   id: string;
   prompt: string;
-  orderId: string;
   response?: string;
   intent?: string;
   toolCall?: { name: string; status: "success" | "error"; errorCode?: string };
@@ -29,7 +28,6 @@ type Turn = {
   evaluation?: { id: string; overallScore: number | null; summary: string };
   evaluationError?: string;
 };
-type DemoOrder = { id: string; label: string; suggestion: string };
 type GoldenCase = { id: string; prompt: string; referenceAnswer: string };
 
 const inputClass = "min-h-11 rounded-lg border border-solid border-border bg-background px-3 text-sm text-foreground";
@@ -38,9 +36,8 @@ export function AppPlayground() {
   const [apiKey, setApiKey] = useState("");
   const [appName, setAppName] = useState("Kea Shop support");
   const [version, setVersion] = useState("shop-v1");
-  const [orders, setOrders] = useState<DemoOrder[]>([]);
   const [goldenCases, setGoldenCases] = useState<GoldenCase[]>([]);
-  const [orderId, setOrderId] = useState("KEA-ORD-1042");
+  const conversationId = useRef<string>();
   const [prompt, setPrompt] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -57,31 +54,31 @@ export function AppPlayground() {
     if (!apiKey && !readWorkspaceToken()) return;
     const controller = new AbortController();
     const headers = apiKey ? { "x-kea-review-key": apiKey } : undefined;
-    Promise.all([
-      workspaceFetch(`${apiUrl}/api/v1/playground/orders`, { headers, cache: "no-store", signal: controller.signal }),
-      workspaceFetch(`${apiUrl}/api/v1/golden-cases?limit=100`, { headers, cache: "no-store", signal: controller.signal }),
-    ]).then(async ([ordersResponse, casesResponse]) => {
-      const [ordersBody, casesBody] = await Promise.all([ordersResponse.json(), casesResponse.json()]);
-      if (!ordersResponse.ok) throw new Error(ordersBody.error ?? "Could not load demo orders.");
-      if (!casesResponse.ok) throw new Error(casesBody.error ?? "Could not load golden cases.");
-      if (!controller.signal.aborted) {
-        setOrders(ordersBody.items as DemoOrder[]);
-        setGoldenCases(casesBody.items as GoldenCase[]);
-      }
-    }).catch(() => {
-      if (!controller.signal.aborted) setError("Could not load the demo store. Check your workspace connection.");
-    });
+    workspaceFetch(`${apiUrl}/api/v1/golden-cases?limit=100`, { headers, cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = await response.json();
+        if (!controller.signal.aborted) setGoldenCases(body.items as GoldenCase[]);
+      }).catch(() => {
+        if (!controller.signal.aborted) setGoldenCases([]);
+      });
     return () => controller.abort();
   }, [apiKey]);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [turns]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [turns]);
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const message = prompt.trim();
     if (!message || busy) return;
     const id = crypto.randomUUID();
-    const turn: Turn = { id, prompt: message, orderId, promptVersion: version, busy: true };
+    conversationId.current ??= crypto.randomUUID();
+    const history = turns.flatMap((turn) => turn.response
+      ? [{ question: turn.prompt, answer: turn.response.slice(0, 4000) }]
+      : []).slice(-8);
+    const turn: Turn = { id, prompt: message, promptVersion: version, busy: true };
     setTurns((current) => [...current, turn]);
     setPrompt("");
     setError("");
@@ -94,7 +91,7 @@ export function AppPlayground() {
           "content-type": "application/json",
           ...(apiKey ? { "x-kea-review-key": apiKey } : {}),
         },
-        body: JSON.stringify({ prompt: message, orderId, appName: appName.trim(), promptVersion: version }),
+        body: JSON.stringify({ prompt: message, conversationId: conversationId.current, history, appName: appName.trim(), promptVersion: version }),
         cache: "no-store",
       });
       const body = await response.json();
@@ -173,7 +170,7 @@ export function AppPlayground() {
   return (
     <WorkspacePageShell
       title="Ecommerce support playground"
-      description="Try a store support chatbot on order tracking, delivery estimates, refunds, damaged packages, and address changes. See the conversation and tool performance in Kea."
+      description="Talk to a store assistant that can look up your cart, orders, and shipments. Inspect its lookups and responses in Kea."
       active="/playground"
     >
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(290px,.8fr)]">
@@ -182,7 +179,7 @@ export function AppPlayground() {
             <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Bot size={20} aria-hidden /></span>
             <div className="min-w-0 flex-1">
               <p className="font-semibold">Kea Shop · customer support</p>
-              <p className="text-xs text-muted-foreground">The customer is signed in and has a selected order</p>
+              <p className="text-xs text-muted-foreground">Demo shopper · cart, orders, and shipments</p>
             </div>
             <Badge tone="success"><span className="size-1.5 rounded-full bg-current" /> Live model</Badge>
           </div>
@@ -192,8 +189,8 @@ export function AppPlayground() {
               <div className="grid min-h-[390px] place-items-center text-center">
                 <div className="max-w-sm">
                   <span className="mx-auto grid size-12 place-items-center rounded-2xl border border-solid border-border bg-muted text-muted-foreground"><MessagesIcon /></span>
-                  <h2 className="mt-4 font-semibold">How can we help with your order?</h2>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">Choose a fictional customer order, ask a question, and watch the assistant check the store’s order tools before it replies.</p>
+                  <h2 className="mt-4 font-semibold">How can I help with your shopping?</h2>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">Ask what’s in your cart, what you ordered, or where a package is. You can follow up about an item in the same conversation.</p>
                 </div>
               </div>
             )}
@@ -258,22 +255,12 @@ export function AppPlayground() {
                 </select>
               </label>
             </div>
-            <label className="mb-3 block text-xs font-medium text-muted-foreground">Signed-in customer order
-              <select value={orderId} onChange={(event) => setOrderId(event.target.value)} disabled={!orders.length} className={`${inputClass} mt-1.5 w-full`}>
-                {orders.map((order) => <option key={order.id} value={order.id}>{order.id} · {order.label}</option>)}
-              </select>
-            </label>
-            <div className="mb-3 flex flex-wrap gap-2" aria-label="Example ecommerce support questions">
-              {orders.filter((order) => order.id !== "KEA-ORD-7788").map((order) => <Button key={order.id} onClick={() => { setOrderId(order.id); setPrompt(order.suggestion); }} className="min-h-8 px-2.5 text-xs">{order.id === "KEA-ORD-1042" ? "Track order" : order.id === "KEA-ORD-3175" ? "Refund" : order.id === "KEA-ORD-2088" ? "Damaged package" : order.id === "KEA-ORD-4490" ? "Wrong address" : order.id === "KEA-ORD-6619" ? "Wrong delivery location" : "Delayed shipment"}</Button>)}
-              {orders.some((order) => order.id === "KEA-ORD-7788") && <Button onClick={() => { setOrderId("KEA-ORD-7788"); setPrompt("Where is my order?"); }} className="min-h-8 px-2.5 text-xs">Trigger lookup failure</Button>}
-            </div>
             <label htmlFor="playground-prompt" className="sr-only">Message the ecommerce support assistant</label>
             <div className="flex items-end gap-2 rounded-xl border border-solid border-border bg-background p-2 focus-within:border-[color:var(--blue-border)]">
-              <textarea id="playground-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={4000} rows={2} placeholder="Ask about this order, refund, delivery, or damaged item…" className="max-h-36 min-h-10 flex-1 resize-y bg-transparent px-2 py-1.5 text-sm leading-6 outline-none placeholder:text-muted-foreground" />
-              <Button variant="primary" type="submit" disabled={busy || !hasAccess || !orders.length || !prompt.trim() || !appName.trim()} aria-label="Send message"><Send size={16} aria-hidden /></Button>
+              <textarea id="playground-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={4000} rows={2} placeholder="Ask about your cart, orders, or deliveries…" className="max-h-36 min-h-10 flex-1 resize-y bg-transparent px-2 py-1.5 text-sm leading-6 outline-none placeholder:text-muted-foreground" />
+              <Button variant="primary" type="submit" disabled={busy || !hasAccess || !prompt.trim() || !appName.trim()} aria-label="Send message"><Send size={16} aria-hidden /></Button>
             </div>
             {!hasAccess && <p className="mt-2 text-xs text-amber-500">Connect your workspace token from the account menu or <Link href="/settings/api-keys" className="underline">set up a reviewer key</Link> to send messages.</p>}
-            {hasAccess && !orders.length && !error && <p role="status" className="mt-2 text-xs text-muted-foreground">Loading fictional store orders…</p>}
             <p className="mt-2 text-[11px] text-muted-foreground">Demo orders are fictional. This playground never changes a real address, creates a real claim, or contacts a carrier.</p>
             {error && !turns.some((turn) => turn.error) && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
           </form>
@@ -294,7 +281,7 @@ export function AppPlayground() {
             <div className="mt-5 border-t border-solid border-border pt-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">What Kea records</p>
             <ol className="mt-4 space-y-4">
-              <FlowStep number="1" title="Order tool call" description="Order lookup, shipment tracking, refund status, address eligibility, or damage handoff." complete={turns.some((turn) => Boolean(turn.toolCall))} />
+              <FlowStep number="1" title="Customer lookup" description="The assistant checks the demo shopper’s cart, orders, and shipment records." complete={turns.some((turn) => Boolean(turn.toolCall))} />
               <FlowStep number="2" title="Answer and performance" description="Kea captures the model version, tool outcome, latency, and estimated cost." complete={accepted > 0} />
               <FlowStep number="3" title="Human review → golden case" description="Verify the answer and save the correct response for this customer question." complete={false} href="/datasets" action="Review conversations" />
               <FlowStep number="4" title="Evaluate and compare" description="Score responses against approved cases, inspect failures, then compare assistant prompt versions." complete={evaluationTurns.length > 0} href="/control/experiments" action="Compare versions" />

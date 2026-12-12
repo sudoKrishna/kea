@@ -13,6 +13,7 @@ type CompleteText = (
   messages: OpenAI.ChatCompletionMessageParam[],
   signal?: AbortSignal,
   tokenLimit?: number,
+  options?: { disableThinking?: boolean },
 ) => Promise<{ text: string; truncated: boolean; inputTokens: number | null; outputTokens: number | null }>;
 
 export function createChatCompletionJudge(
@@ -94,7 +95,8 @@ export function createChatCompletionJudge(
     };
   }
 
-  const completeText: CompleteText = (messages, signal, tokenLimit) => complete(messages, signal, false, tokenLimit);
+  const completeText: CompleteText = (messages, signal, tokenLimit, options) =>
+    complete(messages, signal, false, tokenLimit, options?.disableThinking);
   const completeJson: CompleteJson = async (messages, signal, tokenLimit, options) => {
     const { text, inputTokens, outputTokens } = await complete(messages, signal, true, tokenLimit, options?.disableThinking);
     return { payload: JSON.parse(text) as unknown, inputTokens, outputTokens };

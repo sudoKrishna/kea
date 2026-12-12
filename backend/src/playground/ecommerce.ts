@@ -201,3 +201,22 @@ export function runEcommerceDemoTool(prompt: string, orderId: EcommerceDemoOrder
     },
   };
 }
+
+const demoCart = [
+  { item: "USB-C charging cable", quantity: 2, unitPriceUsd: 9.99 },
+  { item: "Travel mug", quantity: 1, unitPriceUsd: 18.5 },
+];
+
+export function lookupDemoShoppingAccount() {
+  const cartTotalUsd = Math.round(demoCart.reduce((sum, line) => sum + line.unitPriceUsd * line.quantity, 0) * 100) / 100;
+  return {
+    intent: "shopping_account_lookup",
+    toolCall: { name: "lookup_customer_cart_orders_and_shipments", status: "success", orderId: null, errorCode: undefined },
+    context: {
+      currency: "USD",
+      cart: { items: demoCart, subtotalUsd: cartTotalUsd },
+      orders: ecommerceDemoOrders.map(({ id }) => ({ orderId: id, ...orderRecords[id] })),
+      actionsAvailable: "Read-only lookup. No checkout, order, refund, claim, or address change was performed.",
+    },
+  };
+}

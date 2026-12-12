@@ -302,49 +302,93 @@ function TrafficView({ section, sample, initialEvent }: { section: Exclude<Obser
   );
 }
 
-const steps = [
-  { title: "Connect traffic and build golden datasets", description: "Set up keys, connect a source, then verify reference answers in the dataset review queue.", href: "/datasets" },
-  { title: "Configure evaluators", description: "Draft deterministic checks from an approved case and enable the rules after review.", href: "/control/evaluators" },
-  { title: "Calibrate judges", description: "Compare human scores against completed judge evaluations.", href: "/control/reviews" },
-  { title: "Run experiments", description: "Compare versions using submitted quality, cost, and latency results.", href: "/control/experiments" },
-  { title: "Connect MCP, CLI, SDK, or CI", description: "Use the platform guide to run evaluations and gate deployments.", href: "https://github.com/sudoKrishna/kea/blob/main/docs/platform-architecture.md#clients" },
-  { title: "Set up Autopilot", description: "Set sampling and retention policies. Review and approve new evaluator proposals.", href: "/control/autopilot" },
-];
+const quickstartExample = `import { KeaClient } from "@kea/sdk";
+
+const kea = new KeaClient();
+const turn = kea.begin({
+  userId: "demo-user",
+  agentName: "support-agent",
+  input: "Where is my order?",
+});
+
+const result = await turn.end("Your order is in transit.");
+console.log("Saved interactions:", result.accepted.length);`;
+
+function QuickstartCode({ label, code }: { label: string; code: string }) {
+  const [status, setStatus] = useState("");
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setStatus("Copied");
+    } catch {
+      setStatus("Select the code to copy it.");
+    }
+  }
+
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-muted">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        <div className="flex items-center gap-2">
+          <span role="status" className="text-xs text-muted-foreground">{status}</span>
+          <button type="button" onClick={copy} aria-label={`Copy ${label}`} className="rounded px-2 py-1 text-xs font-medium hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Copy</button>
+        </div>
+      </div>
+      <pre className="overflow-x-auto p-4 text-xs leading-relaxed"><code>{code}</code></pre>
+    </div>
+  );
+}
 
 function IntegrationSteps() {
+  const link = "font-medium underline underline-offset-4";
+
   return (
     <WorkspacePageShell {...observabilitySections.integrations} active="/workspace/integrations">
-      <div className="space-y-4">
+      <div className="max-w-3xl space-y-5">
         <Card className="flex flex-wrap items-center justify-between gap-4 border-[color:var(--blue-border)] p-5">
           <div>
-            <h2 className="font-semibold">Try Kea with a live AI app</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Chat with a demo support assistant. Its model responses flow into this workspace’s real traffic and review pipeline.</p>
+            <h2 className="font-semibold">Try it without writing code</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Send a message to the demo assistant, then open Logs to see the interaction.</p>
           </div>
-          <Link href="/playground" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">Open AI app playground <ArrowRight size={15} aria-hidden /></Link>
+          <Link href="/playground" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Open playground <ArrowRight size={15} aria-hidden /></Link>
         </Card>
-        <Card className="space-y-3 p-5">
-          <h2 className="font-semibold">Send your first sample</h2>
-          <p className="text-sm text-muted-foreground">Send traffic from your application server. For a public workspace, use an ingestion-role access token with <code>Authorization: Bearer &lt;token&gt;</code>. For a local workspace, use the ingestion key from <Link href="/settings/api-keys" className="underline">API keys</Link> as shown below.</p>
-          <pre className="overflow-x-auto rounded-lg bg-muted p-4 text-xs">{`POST /api/v1/traffic/events
-x-kea-ingest-key: <server-side ingestion key>
-Content-Type: application/json
 
-{"events":[{"source":"support","prompt":"How do I reset my password?",
-"response":"Use the reset link on the sign-in page.","tags":["account"],
-"metadata":{"userId":"user_42","conversationId":"thread_3",
-"toolName":"lookup_help","status":"success","latencyMs":120,"costUsd":0.001}}]}`}</pre>
-          <p className="text-sm text-muted-foreground">Metadata is optional. Use opaque user IDs. Report failures with <code>status: "failed"</code> and an <code>errorCode</code>. Use a shared <code>traceId</code> to group related events, and supply <code>input</code> and <code>output</code> for structured payloads.</p>
-        </Card>
-        <ol className="grid gap-3 sm:grid-cols-2">
-          {steps.map(({ title, description, href }) => (
-            <li key={href}>
-              <Link href={href} className="block h-full rounded-xl border border-solid border-border bg-card p-4 hover:border-[color:var(--blue-border)]">
-                <h2 className="text-sm font-semibold">{title}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-              </Link>
-            </li>
-          ))}
+        <ol className="space-y-4 text-sm leading-relaxed">
+          <li>
+            <Card className="space-y-3 p-5">
+              <h2 className="text-base font-semibold">1. Set up your server</h2>
+              <p>From your Node.js app folder, install the SDK from your Kea checkout. Replace the path below with the location of your copy of Kea.</p>
+              <QuickstartCode label="Install the SDK" code="npm install /path/to/kea/packages/sdk" />
+              <p>Open <Link href="/settings/api-keys" className={link}>API keys</Link>, copy your <strong>Traffic ingestion key</strong>, and save it in a <code>.env</code> file in your app folder. Keep the file on your server and out of Git.</p>
+              <QuickstartCode label=".env" code={`KEA_API_URL=${apiUrl}
+KEA_INGEST_KEY=replace-with-your-traffic-ingestion-key`} />
+              <p className="text-muted-foreground">If your workspace uses access tokens, set <code>KEA_ACCESS_TOKEN</code> to an ingestion-role token in place of <code>KEA_INGEST_KEY</code>.</p>
+            </Card>
+          </li>
+          <li>
+            <Card className="space-y-3 p-5">
+              <h2 className="text-base font-semibold">2. Send a test interaction</h2>
+              <p>Save this code as <code>track.mjs</code> in the same folder. <code>begin()</code> records the incoming message, and <code>end()</code> sends the reply and elapsed time to Kea.</p>
+              <QuickstartCode label="track.mjs" code={quickstartExample} />
+              <p>Run it with Node.js 20.6 or newer.</p>
+              <QuickstartCode label="Run the example" code="node --env-file=.env track.mjs" />
+            </Card>
+          </li>
+          <li>
+            <Card className="space-y-3 p-5">
+              <h2 className="text-base font-semibold">3. Find it in Logs</h2>
+              <p>Open <Link href="/workspace/logs" className={link}>Logs</Link> and look for <code>support-agent</code>. Select the event ID to see the question, reply, and elapsed time.</p>
+              <p>Once you see the test, put <code>begin()</code> before your real AI call and pass its reply to <code>await turn.end(reply)</code>. To record a failure, pass a short error summary and <code>false</code>.</p>
+            </Card>
+          </li>
         </ol>
+
+        <p className="text-sm text-muted-foreground">
+          <Link href="/datasets" className={link}>Review a saved reply</Link> to turn it into an example for evaluations.
+          For HTTP, CLI, or MCP setup, use the{" "}
+          <Link href="https://github.com/sudoKrishna/kea/blob/main/docs/platform-architecture.md#api-examples" className={link}>integration reference</Link>.
+        </p>
       </div>
     </WorkspacePageShell>
   );

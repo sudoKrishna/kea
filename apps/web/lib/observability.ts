@@ -6,7 +6,7 @@ export const observabilitySections = {
   errors: { title: "Errors", description: "Investigate failure signatures in recorded traffic." },
   logs: { title: "Logs", description: "Inspect recorded inputs, outputs, and event metadata." },
   alerts: { title: "Alerts", description: "Monitor failure thresholds in the workspace." },
-  integrations: { title: "Integrate your agent", description: "Connect traffic, evaluations, and deployment checks to Kea." },
+  integrations: { title: "Integrate your agent", description: "Send your first AI interaction to Kea and find it in Logs." },
 } as const;
 
 export type ObservabilitySection = keyof typeof observabilitySections;
